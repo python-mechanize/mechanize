@@ -50,7 +50,7 @@ classifiers = [
 
 [project.optional-dependencies]
 fast = ["html5-parser>=0.4.4"]
-test = ["twisted", "service_identity", "six", "html5lib"]
+test = ["twisted", "html5lib"]
 binarytest = ["lxml", "html5-parser"]
 
 [project.urls]
