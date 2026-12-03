@@ -240,7 +240,8 @@ class MozillaCookieJar(MCJ):
                 assert domain_specified == initial_dot
 
                 discard = False
-                if expires == "":
+                if expires in ("", "0"):
+                    # 3.16+ stdlib save() writes "0" (not "") for session cookies
                     expires = None
                     discard = True
 

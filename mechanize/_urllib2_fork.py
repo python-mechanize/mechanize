@@ -130,7 +130,11 @@ def request_host(request):
 
     """
     url = request.get_full_url()
-    host = urlparse(url)[1]
+    try:
+        host = urlparse(url)[1]
+    except ValueError:
+        # 3.16+ urlparse() rejects non-integer ports
+        host = ""
     if host == "":
         host = request.get_header("Host", "")
 
@@ -173,7 +177,11 @@ def fix_invalid_bytes_in_url_component(component, allowed_chars=PATH_CHARS):
 
 
 def normalize_url(url):
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        # 3.16+ urlparse() rejects non-integer ports; keep the URL as-is
+        return url
     netloc = parsed.netloc
     if not isinstance(netloc, bytes) and netloc:
         def safe_encode(label):
@@ -569,7 +577,11 @@ _DEFAULT_PORTS = {'http': 80, 'https': 443}
 
 
 def _url_origin(url):
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        # 3.16+ urlsplit() rejects non-integer ports; treat as its own origin
+        return url
     scheme = (parts.scheme or '').lower()
     try:
         port = parts.port
