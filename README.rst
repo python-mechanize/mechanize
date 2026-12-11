@@ -27,6 +27,9 @@ Stateful programmatic web browsing in Python
 
 - Automatic handling of HTTP-Equiv and Refresh.
 
+- Reusable browser workflows with extraction, bounded pagination, and
+  configurable retries for read-only navigation.
+
 
 Installation
 -----------------
@@ -53,6 +56,50 @@ Documentation
 ---------------
 
 See https://mechanize.readthedocs.io/en/latest/
+
+Browser workflows
+-----------------
+
+Build a workflow by chaining steps, then call ``run(browser)`` on a
+``mechanize.Browser`` instance. The steps use the supplied browser's current
+session. This example submits a search form, checks the result page, and
+collects item URLs from up to five pages.
+
+.. code-block:: python
+
+    import re
+    import mechanize
+
+    def item_urls(browser):
+        return (link.absolute_url for link in
+                browser.links(url_regex=re.compile(r"^/items/")))
+
+    workflow = (
+        mechanize.Workflow(retry=mechanize.RetryPolicy(attempts=3, delay=0.5))
+        .open("https://example.com/catalog")
+        .select_form(name="search")
+        .fill(query="notebooks")
+        .submit()
+        .expect_title("Search results")
+        .paginate(item_urls, next_link={"text": "Next"}, max_pages=5)
+    )
+
+    browser = mechanize.Browser()
+    try:
+        result = workflow.run(browser)
+        if not result.ok:
+            failed_step = result.steps[-1]
+            raise RuntimeError(f"Workflow failed at {failed_step.name}") from failed_step.error
+        print(result.items)
+    finally:
+        browser.close()
+
+Use ``extract(callback)`` to collect items from just the current page.
+``paginate()`` includes the current page in its limit and stops when it
+reaches the limit, finds no next link, or encounters a previously visited
+URL. Retries are opt-in and apply to page opens and pagination. A form
+submission executes once. See the browser API documentation for all step
+arguments, retry settings, result fields, and an offline testing example.
 
 Credits
 -----------------

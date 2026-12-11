@@ -43,6 +43,7 @@ from ._useragent import UserAgent, UserAgentBase
 from ._util import http2time as str2time
 from ._version import __version__
 from ._gzip import HTTPGzipProcessor
+from ._workflow import RetryPolicy, Workflow, WorkflowResult, WorkflowStepResult
 
 # If you hate the idea of turning bugs into warnings, do:
 # import mechanize; mechanize.USE_BARE_EXCEPT = False
@@ -102,6 +103,7 @@ __all__ = [
     'ProxyDigestAuthHandler',
     'ProxyHandler',
     'Request',
+    'RetryPolicy',
     'RobotExclusionError',
     'SeekableResponseOpener',
     'URLError',
@@ -109,6 +111,9 @@ __all__ = [
     'UnknownHandler',
     'UserAgent',
     'UserAgentBase',
+    'Workflow',
+    'WorkflowResult',
+    'WorkflowStepResult',
     'HTTPEquivParser',
     'html5_entities',
     '__version__',

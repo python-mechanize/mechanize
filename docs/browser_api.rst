@@ -49,6 +49,100 @@ sends (and stores) cookies and credentials as for any other request. Pass
 The returned parser also exposes ``request_rate()``. These methods report
 parsed directives. They do not schedule requests.
 
+Browser workflows
+-----------------
+
+Create a :class:`mechanize.Workflow`, chain steps, and then call
+``workflow.run(browser)``. Building a workflow makes no requests. The same
+workflow can run again against a fresh browser or an existing session.
+
+.. autoclass:: mechanize.Workflow
+   :members:
+
+Use ``open(url)`` with a URL string, absolute or relative to the current page.
+``select_form(**selector)`` accepts arguments such as ``name="search"`` or
+``nr=0``. Pass field values to ``fill()`` by name. ``submit(**selector)`` accepts
+the browser's submit-button selectors. Call ``expect_title(title)`` to
+require an exact title match.
+
+Extraction callbacks receive the browser positioned on the current page.
+Return an iterable containing one entry per item you want to collect.
+Use ``extract(callback)`` for one page or
+``paginate(callback, next_link={"text": "Next"}, max_pages=5)`` for a series.
+The ``next_link`` mapping accepts the same keyword arguments as
+:meth:`mechanize.Browser.find_link`. The page limit includes the starting
+page. Pagination stops upon a missing next link, a repeated URL ignoring
+fragments, or the page limit. Each page's items are appended in order. Keep
+the callback on the current page while it extracts.
+
+Retries
+~~~~~~~
+
+.. autoclass:: mechanize.RetryPolicy
+
+Pass ``retry=mechanize.RetryPolicy(attempts=3, delay=0.5)`` to the workflow.
+``attempts`` includes the first try and applies per page open. ``delay`` is the
+fixed number of seconds between retry attempts. The default retryable HTTP
+statuses are 429, 502, 503, and 504. Pass ``statuses=(503,)`` to replace the
+list. Timeouts and connection errors are also retryable. The policy applies
+to workflow GET navigation. An unsuccessful attempt leaves the browser's
+current page and history in place. Form submissions and extraction
+callbacks execute once per step or page. Without a policy, each page open
+gets one attempt.
+
+Results
+~~~~~~~
+
+.. autoclass:: mechanize.WorkflowResult
+   :members: ok
+
+.. autoclass:: mechanize.WorkflowStepResult
+
+``result.ok`` is true when all executed steps succeed. ``result.steps`` lists
+the executed steps, with each step's ``name``, ``elapsed`` time in seconds,
+number of ``retries``, and ``error`` exception if it failed. A pagination
+step counts retries across all of its page opens. Execution stops at the
+first failed step. ``result.items`` retains items already extracted.
+
+Testing a workflow offline
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Run the same workflow against a browser with a fixture handler. This example
+serves two HTML pages from a dictionary with all built-in transport handlers
+disabled. A request to an unlisted URL fails the test.
+
+.. code-block:: python
+
+    import mechanize
+
+    class OfflineBrowser(mechanize.Browser):
+        default_schemes = []
+        default_features = []
+
+    class Fixtures(mechanize.BaseHandler):
+        pages = {
+            "https://example.com/first": '<title>First</title><a href="/second">Next</a>',
+            "https://example.com/second": "<title>Second</title>",
+        }
+
+        def https_open(self, request):
+            url = request.get_full_url()
+            return mechanize.make_response(self.pages[url], [("Content-Type", "text/html")], url)
+
+    browser = OfflineBrowser()
+    browser.add_handler(Fixtures())
+    try:
+        workflow = (
+            mechanize.Workflow()
+            .open("https://example.com/first")
+            .paginate(lambda page: [page.title()], next_link={"text": "Next"}, max_pages=5)
+        )
+        result = workflow.run(browser)
+        assert result.ok
+        assert result.items == ["First", "Second"]
+    finally:
+        browser.close()
+
 The Request
 --------------
 
