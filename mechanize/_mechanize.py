@@ -242,19 +242,26 @@ class Browser(UserAgentBase):
         return self._mech_open(
             url_or_request, data, visit=False, timeout=timeout)
 
-    def robots_txt(self, url):
+    def robots_txt(self,
+                   url,
+                   timeout=_sockettimeout._GLOBAL_DEFAULT_TIMEOUT):
         """Fetch and parse the robots.txt file for an absolute HTTP(S) URL.
 
         Return a parser with can_fetch(), site_maps(), crawl_delay(), and
         request_rate() methods. The current page and history are preserved.
+
+        HTTP error statuses are interpreted as robots rules, other errors
+        opening robots.txt (for example, connection failures) are raised.
         """
         scheme, authority = _rfc3986.urlsplit(url)[:2]
+        scheme = (scheme or "").lower()
         host = (authority or "").rsplit("@", 1)[-1]
         if scheme not in ("http", "https") or not host:
             raise ValueError("robots_txt requires an absolute HTTP(S) URL")
         parser = MechanizeRobotFileParser(
             f"{scheme}://{host}/robots.txt", opener=self)
-        parser.read()
+        parser.set_timeout(timeout)
+        parser._fetch()
         return parser
 
     def open(self,

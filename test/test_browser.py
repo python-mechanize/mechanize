@@ -203,6 +203,81 @@ class BrowserTests(TestCase):
                 with self.assertRaises(mechanize.BrowserStateError):
                     browser.geturl()
 
+    def _robots_browser(self, respond):
+        requests = []
+
+        class Handler(mechanize.BaseHandler):
+            def http_open(self, request):
+                requests.append(request)
+                return respond(request)
+
+        browser = TestBrowser()
+        self.addCleanup(browser.close)
+        browser.add_handler(Handler())
+        return browser, requests
+
+    def test_robots_txt_empty_allows_all(self):
+        url = "http://example.com/resource"
+        for status in (200, 204):
+            with self.subTest(status=status):
+                browser, _ = self._robots_browser(
+                    lambda request: mechanize.make_response(
+                        "", [], request.get_full_url(), status, "OK"))
+                self.assertTrue(browser.robots_txt(url).can_fetch("*", url))
+
+    def test_robots_txt_raises_connection_errors(self):
+        def respond(request):
+            raise mechanize.URLError("connection refused")
+
+        browser, _ = self._robots_browser(respond)
+        with self.assertRaises(mechanize.URLError):
+            browser.robots_txt("http://example.com/")
+        # The automatic robots handling still ignores such errors
+        parser = mechanize._http.MechanizeRobotFileParser(
+            "http://example.com/robots.txt", opener=browser)
+        parser.read()
+        self.assertEqual(parser.mtime(), 0)
+
+    def test_robots_txt_url_normalization(self):
+        browser, requests = self._robots_browser(
+            lambda request: mechanize.make_response(
+                "", [], request.get_full_url()))
+        browser.robots_txt("HTTP://user:pass@example.com:8080/a?b#c",
+                           timeout=7)
+        self.assertEqual([r.get_full_url() for r in requests],
+                         ["http://example.com:8080/robots.txt"])
+        self.assertEqual(requests[0].timeout, 7)
+
+    def test_robots_txt_follows_redirects(self):
+        def respond(request):
+            url = request.get_full_url()
+            if url == "http://example.com/robots.txt":
+                return mechanize.make_response(
+                    "", [("Location", "http://other.example.com/robots.txt")],
+                    url, 301, "Moved Permanently")
+            return mechanize.make_response(
+                "User-agent: *\nDisallow: /\n", [], url)
+
+        browser, requests = self._robots_browser(respond)
+        browser.add_handler(mechanize.HTTPErrorProcessor())
+        browser.set_handle_redirect(True)
+        rules = browser.robots_txt("http://example.com/")
+        self.assertEqual([r.get_full_url() for r in requests], [
+            "http://example.com/robots.txt",
+            "http://other.example.com/robots.txt"])
+        self.assertFalse(rules.can_fetch("*", "http://example.com/page"))
+
+    def test_robots_txt_size_limit(self):
+        limit = mechanize._http.MechanizeRobotFileParser.max_size
+        body = "User-agent: *\nDisallow: /a\n"
+        body += "#" * (limit - len(body)) + "\nDisallow: /b\n"
+        browser, _ = self._robots_browser(
+            lambda request: mechanize.make_response(
+                body, [], request.get_full_url()))
+        rules = browser.robots_txt("http://example.com/")
+        self.assertFalse(rules.can_fetch("*", "http://example.com/a"))
+        self.assertTrue(rules.can_fetch("*", "http://example.com/b"))
+
     def test_robots_txt_requires_absolute_http_url(self):
         browser = TestBrowser()
         self.addCleanup(browser.close)

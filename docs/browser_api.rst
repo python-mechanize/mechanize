@@ -30,7 +30,13 @@ Use :meth:`mechanize.Browser.robots_txt` with an absolute HTTP or HTTPS URL
 to fetch and parse the site's root ``/robots.txt``. The current page and
 browser history are preserved. The parser uses the same rules as mechanize's
 automatic robots handling, including treating HTTP 401 and 403 as disallowing
-access and HTTP 404 as allowing access.
+access and HTTP 404 as allowing access. An empty robots.txt allows access.
+Other errors, such as connection failures, are raised. Only the first 500 KiB
+of the file is parsed.
+
+The request is made with the browser's handlers, so it follows redirects and
+sends (and stores) cookies and credentials as for any other request. Pass
+``timeout`` to limit how long the request may take.
 
 .. code-block:: python
 

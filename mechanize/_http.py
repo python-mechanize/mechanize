@@ -74,6 +74,10 @@ class HTTPEquivProcessor(BaseHandler):
 
 class MechanizeRobotFileParser(RobotFileParser):
 
+    #: Only this many bytes of robots.txt are parsed, the rest is ignored.
+    #: This matches the limit used by Google.
+    max_size = 500 * 1024
+
     def __init__(self, url='', opener=None):
         RobotFileParser.__init__(self, url)
         self._opener = opener
@@ -89,7 +93,18 @@ class MechanizeRobotFileParser(RobotFileParser):
         self._timeout = timeout
 
     def read(self):
-        """Reads the robots.txt URL and feeds it to the parser."""
+        """Reads the robots.txt URL and feeds it to the parser.
+
+        Errors opening the URL (other than HTTP errors) are logged and
+        ignored, leaving the parser in the unread state."""
+        try:
+            self._fetch()
+        except (IOError, socket.error, OSError) as exc:
+            debug_robots("ignoring error opening %r: %s" %
+                         (self.url, exc))
+
+    def _fetch(self):
+        """Like read(), but errors opening the URL are raised."""
         if self._opener is None:
             self.set_opener()
         req = Request(self.url, unverifiable=True, visit=False,
@@ -98,27 +113,22 @@ class MechanizeRobotFileParser(RobotFileParser):
             f = self._opener.open(req)
         except HTTPError as err:
             f = err
-        except (IOError, socket.error, OSError) as exc:
-            debug_robots("ignoring error opening %r: %s" %
-                         (self.url, exc))
-            return
-        lines = []
         try:
             status = f.code
-            if status == 200:
-                line = f.readline()
-                while line:
-                    lines.append(line.strip())
-                    line = f.readline()
+            data = f.read(self.max_size) if 200 <= status < 300 else b""
         finally:
             f.close()
+        # Record that the file was fetched, so that can_fetch() follows the
+        # (possibly empty) rules instead of disallowing everything.
+        self.modified()
         if status == 401 or status == 403:
             self.disallow_all = True
             debug_robots("disallow all")
         elif status >= 400:
             self.allow_all = True
             debug_robots("allow all")
-        elif status == 200 and lines:
+        elif data:
+            lines = [line.strip() for line in data.splitlines()]
             debug_robots("parse lines")
             if is_py2:
                 self.parse(lines)
