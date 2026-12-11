@@ -61,11 +61,21 @@ Additional methods present for HTTP responses:
         Python value. The body is read from the beginning, and the response's
         read position is preserved even if decoding fails.
 
-        This method is available on seekable responses. It reads the whole body
-        into memory and uses Python's :func:`json.loads` to detect UTF-8, UTF-16,
-        or UTF-32. It does not check the ``Content-Type`` header. Invalid JSON
-        raises :exc:`json.JSONDecodeError`. Invalid text encoding can raise
-        :exc:`UnicodeDecodeError`.
+        This method is available only on seekable responses, which is what
+        :class:`Browser` always returns. It is not present when seekable
+        responses have been turned off with
+        ``mechanize.UserAgent.set_seekable_responses(False)``. It also works on the
+        ``HTTPError`` responses raised by :class:`Browser`, so JSON error
+        bodies can be decoded with ``e.json()``.
+
+        It reads the whole body into memory and uses Python's
+        :func:`json.loads` to detect UTF-8, UTF-16, or UTF-32. It does not
+        check the ``Content-Type`` header. Invalid JSON raises
+        :exc:`json.JSONDecodeError` and invalid text encoding can raise
+        :exc:`UnicodeDecodeError`, both subclasses of :exc:`ValueError`.
+        Hostile input can also raise :exc:`ValueError` (integers that exceed
+        Python's integer string conversion length limit) or
+        :exc:`RecursionError` (very deeply nested arrays or objects).
 
         .. code-block:: python
 

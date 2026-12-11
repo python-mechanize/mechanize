@@ -403,6 +403,27 @@ class ResponseJSONTests(TestCase):
         self.assertEqual(response.tell(), 3)
         self.assertEqual(response.read(), body[3:])
 
+    def test_json_after_close(self):
+        response = mechanize.make_response(b'{"a": 1}', [])
+        response.read()
+        response.close()
+        self.assertEqual(response.json(), {"a": 1})
+
+    def test_json_on_copy(self):
+        response = mechanize.make_response(b'[1, 2]', [])
+        self.addCleanup(response.close)
+        self.assertEqual(copy.copy(response).json(), [1, 2])
+
+    def test_json_on_http_error(self):
+        from mechanize._response import make_headers, upgrade_response
+        error = mechanize.HTTPError(
+            "http://example.com/", 404, "Not Found", make_headers([]),
+            BytesIO(b'{"error": "missing"}'))
+        response = upgrade_response(error)
+        self.addCleanup(response.close)
+        self.assertIsInstance(response, mechanize.HTTPError)
+        self.assertEqual(response.json(), {"error": "missing"})
+
 
 class DocTests(TestCase):
     def test_read_complete(self):
