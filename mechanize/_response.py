@@ -20,6 +20,7 @@ from __future__ import absolute_import
 from functools import partial
 import copy
 from io import BytesIO
+import json
 
 from ._headersutil import normalize_header_name
 from .polyglot import HTTPError, create_response_info
@@ -312,6 +313,10 @@ class response_seek_wrapper(seek_wrapper):
 
     def geturl(self):
         return self.wrapped.geturl()
+
+    def json(self):
+        """Decode the complete response body as JSON without moving the read position."""
+        return json.loads(self.get_data())
 
     def set_data(self, data):
         self.seek(0)

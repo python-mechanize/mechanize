@@ -55,6 +55,23 @@ Additional methods present for HTTP responses:
         Return the URL of the resource retrieved, commonly used to determine if
         a redirect was followed
 
+    .. method:: json()
+
+        Decode the complete response body as JSON and return the resulting
+        Python value. The body is read from the beginning, and the response's
+        read position is preserved even if decoding fails.
+
+        This method is available on seekable responses. It reads the whole body
+        into memory and uses Python's :func:`json.loads` to detect UTF-8, UTF-16,
+        or UTF-32. It does not check the ``Content-Type`` header. Invalid JSON
+        raises :exc:`json.JSONDecodeError`. Invalid text encoding can raise
+        :exc:`UnicodeDecodeError`.
+
+        .. code-block:: python
+
+            response = br.open("https://example.com/data.json")
+            data = response.json()
+
     .. method:: get_all_header_names(normalize=True)
 
         Return a list of all headers names. When `normalize` is `True`, the

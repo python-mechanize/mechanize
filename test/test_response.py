@@ -2,6 +2,7 @@
 
 import copy
 from io import BytesIO
+from json import JSONDecodeError
 from unittest import TestCase
 
 import mechanize
@@ -369,6 +370,38 @@ A Seeming somwhat more than View;
         self._test2(rsw)
         rsw.seek(0)
         self._test4(rsw)
+
+
+class ResponseJSONTests(TestCase):
+
+    def test_json_preserves_partial_read_position(self):
+        body = b'{"name": "mechanize", "items": [1, null]}'
+        response = mechanize.make_response(body, [])
+        self.addCleanup(response.close)
+        self.assertEqual(response.read(5), body[:5])
+        self.assertEqual(response.json(), {"name": "mechanize", "items": [1, None]})
+        self.assertEqual(response.tell(), 5)
+        self.assertEqual(response.read(), body[5:])
+        self.assertEqual(response.json(), {"name": "mechanize", "items": [1, None]})
+        self.assertEqual(response.tell(), len(body))
+
+    def test_json_decodes_unicode(self):
+        for encoding in ('utf-8', 'utf-16', 'utf-32'):
+            with self.subTest(encoding=encoding):
+                response = mechanize.make_response('"caf\u00e9"'.encode(encoding), [])
+                self.addCleanup(response.close)
+                self.assertEqual(response.json(), 'caf\u00e9')
+                self.assertEqual(response.tell(), 0)
+
+    def test_invalid_json_preserves_read_position(self):
+        body = b'{"incomplete":'
+        response = mechanize.make_response(body, [])
+        self.addCleanup(response.close)
+        response.read(3)
+        with self.assertRaises(JSONDecodeError):
+            response.json()
+        self.assertEqual(response.tell(), 3)
+        self.assertEqual(response.read(), body[3:])
 
 
 class DocTests(TestCase):
