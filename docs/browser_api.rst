@@ -23,6 +23,26 @@ The Browser
    :members:
    :inherited-members:
 
+Reading robots.txt
+~~~~~~~~~~~~~~~~~~
+
+Use :meth:`mechanize.Browser.robots_txt` with an absolute HTTP or HTTPS URL
+to fetch and parse the site's root ``/robots.txt``. The current page and
+browser history are preserved. The parser uses the same rules as mechanize's
+automatic robots handling, including treating HTTP 401 and 403 as disallowing
+access and HTTP 404 as allowing access.
+
+.. code-block:: python
+
+    url = "https://example.com/catalog"
+    robots = br.robots_txt(url)
+    allowed = robots.can_fetch("MyCrawler", url)
+    sitemaps = robots.site_maps()
+    delay = robots.crawl_delay("MyCrawler")
+
+The returned parser also exposes ``request_rate()``. These methods report
+parsed directives. They do not schedule requests.
+
 The Request
 --------------
 

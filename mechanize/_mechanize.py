@@ -18,6 +18,7 @@ from . import _request, _response, _rfc3986, _sockettimeout, _urllib2_fork
 from ._clientcookie import Cookie
 from ._headersutil import normalize_header_name
 from ._html import Factory
+from ._http import MechanizeRobotFileParser
 from ._useragent import UserAgentBase
 from .polyglot import pathname2url, HTTPError, is_string, iteritems
 from ._response import make_response
@@ -240,6 +241,21 @@ class Browser(UserAgentBase):
         """
         return self._mech_open(
             url_or_request, data, visit=False, timeout=timeout)
+
+    def robots_txt(self, url):
+        """Fetch and parse the robots.txt file for an absolute HTTP(S) URL.
+
+        Return a parser with can_fetch(), site_maps(), crawl_delay(), and
+        request_rate() methods. The current page and history are preserved.
+        """
+        scheme, authority = _rfc3986.urlsplit(url)[:2]
+        host = (authority or "").rsplit("@", 1)[-1]
+        if scheme not in ("http", "https") or not host:
+            raise ValueError("robots_txt requires an absolute HTTP(S) URL")
+        parser = MechanizeRobotFileParser(
+            f"{scheme}://{host}/robots.txt", opener=self)
+        parser.read()
+        return parser
 
     def open(self,
              url_or_request,

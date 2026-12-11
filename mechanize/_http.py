@@ -103,11 +103,15 @@ class MechanizeRobotFileParser(RobotFileParser):
                          (self.url, exc))
             return
         lines = []
-        line = f.readline()
-        while line:
-            lines.append(line.strip())
-            line = f.readline()
-        status = f.code
+        try:
+            status = f.code
+            if status == 200:
+                line = f.readline()
+                while line:
+                    lines.append(line.strip())
+                    line = f.readline()
+        finally:
+            f.close()
         if status == 401 or status == 403:
             self.disallow_all = True
             debug_robots("disallow all")

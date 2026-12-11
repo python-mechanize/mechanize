@@ -150,6 +150,66 @@ class TestBrowser2(mechanize.Browser):
 
 
 class BrowserTests(TestCase):
+    def test_robots_txt_preserves_page_and_history(self):
+        requests = []
+
+        class Handler(mechanize.BaseHandler):
+            def http_open(self, request):
+                url = request.get_full_url()
+                requests.append(url)
+                if url.endswith("/robots.txt"):
+                    body = (
+                        "User-agent: *\nDisallow: /private\nCrawl-delay: 5\n"
+                        "Sitemap: http://example.com:8080/sitemap.xml\n"
+                    )
+                else:
+                    body = "page"
+                return mechanize.make_response(body, [], url)
+
+        browser = TestBrowser()
+        self.addCleanup(browser.close)
+        browser.add_handler(Handler())
+        first = "http://example.com:8080/first"
+        current = "http://example.com:8080/current"
+        browser.open(first)
+        browser.open(current)
+        request = browser.request
+
+        rules = browser.robots_txt(current + "?q=1#section")
+
+        self.assertEqual(requests, [first, current, "http://example.com:8080/robots.txt"])
+        self.assertFalse(rules.can_fetch("MyCrawler", "http://example.com:8080/private"))
+        self.assertTrue(rules.can_fetch("MyCrawler", current))
+        self.assertEqual(rules.crawl_delay("MyCrawler"), 5)
+        self.assertEqual(rules.site_maps(), ["http://example.com:8080/sitemap.xml"])
+        self.assertIs(browser.request, request)
+        self.assertEqual(browser.geturl(), current)
+        self.assertEqual(browser.response().read(), b"page")
+        self.assertEqual(browser.back().geturl(), first)
+
+    def test_robots_txt_http_error_rules(self):
+        url = "http://example.com/resource"
+        for status, allowed in ((401, False), (403, False), (404, True)):
+            with self.subTest(status=status):
+                class Handler(mechanize.BaseHandler):
+                    def http_open(self, request):
+                        raise mechanize.HTTPError(
+                            request.get_full_url(), status, "", {}, BytesIO())
+
+                browser = TestBrowser()
+                self.addCleanup(browser.close)
+                browser.add_handler(Handler())
+                self.assertEqual(browser.robots_txt(url).can_fetch("*", url), allowed)
+                with self.assertRaises(mechanize.BrowserStateError):
+                    browser.geturl()
+
+    def test_robots_txt_requires_absolute_http_url(self):
+        browser = TestBrowser()
+        self.addCleanup(browser.close)
+        for url in ("/page", "ftp://example.com/page", "https:///page"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                browser.robots_txt(url)
+
     def test_referer(self):
         b = TestBrowser()
         url = "http://www.example.com/"
