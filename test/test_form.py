@@ -1141,6 +1141,57 @@ class DisabledTests(unittest.TestCase):  # {{{
         self.assertTrue(control.get_item_disabled("1"))
         reset_deprecations()
 
+    def assert_pairs(self, html, expected):
+        br = mechanize.Browser()
+        br.set_html('<form>%s</form>' % html)
+        br.select_form(nr=0)
+        self.assertEqual(br.click_pairs(), expected)
+        return br
+
+    def test_disabled_fieldset(self):
+        controls = '''
+            <input name="text" value="1">
+            <input type="checkbox" name="check" value="2" checked>
+            <input type="radio" name="radio" value="3" checked>
+            <textarea name="area">4</textarea>
+            <select name="single"><option>5</option></select>
+            <select name="multi" multiple><option selected>6</option></select>
+            <div><button name="button" value="7">Go</button></div>'''
+        self.assert_pairs('<fieldset>%s</fieldset>' % controls, [
+            ('text', '1'), ('check', '2'), ('radio', '3'), ('area', '4'),
+            ('single', '5'), ('multi', '6'), ('button', '7')])
+        br = self.assert_pairs(
+            '<fieldset disabled>%s</fieldset><input name="out" value="8">' %
+            controls, [('out', '8')])
+        for name in ('text', 'area', 'multi', 'button'):
+            self.assertTrue(br.form.find_control(name).disabled)
+
+    def test_disabled_fieldset_legend(self):
+        # Only the first legend that is a direct child is exempt, even if it
+        # is not the first child
+        self.assert_pairs('''<fieldset disabled>
+            <div><legend><input name="a" value="1"></legend></div>
+            <legend><b><input name="b" value="2"></b>
+                <input name="c" value="3" disabled>
+                <select name="d"><option>4</option></select></legend>
+            <legend><input name="e" value="5"></legend>
+            </fieldset>''', [('b', '2'), ('d', '4')])
+
+    def test_nested_disabled_fieldsets(self):
+        # The legend of an inner fieldset does not escape a disabled ancestor
+        for attr in '', 'disabled':
+            self.assert_pairs('''<fieldset disabled><fieldset %s>
+                <legend><input name="a" value="1"></legend>
+                <input name="b" value="2"></fieldset></fieldset>
+                <input name="c" value="3">''' % attr, [('c', '3')])
+        # A disabled fieldset inside the exempt legend of another
+        self.assert_pairs('''<fieldset disabled><legend>
+            <input name="a" value="1">
+            <fieldset disabled><legend><input name="b" value="2"></legend>
+            <input name="c" value="3"></fieldset></legend>
+            <input name="d" value="4"></fieldset>''',
+                          [('a', '1'), ('b', '2')])
+
 
 # }}}
 

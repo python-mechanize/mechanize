@@ -187,8 +187,23 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
                 compress_whitespace(lt) if lt else None)
             return ans
 
+    # Elements disabled by an ancestor <fieldset disabled>. As all_elems is in
+    # document order, parents are always processed before their children.
+    fieldset_disabled = set()
+    fieldsets_with_legend = set()
+
     for e in all_elems:
         q = e.tag.lower()
+        parent = parent_map.get(e)
+        if parent in fieldset_disabled:
+            fieldset_disabled.add(e)
+        elif (parent is not None and parent.tag.lower() == 'fieldset' and
+                parent.get('disabled') is not None):
+            if q == 'legend' and parent not in fieldsets_with_legend:
+                # The contents of the first legend are not disabled
+                fieldsets_with_legend.add(parent)
+            else:
+                fieldset_disabled.add(e)
         if q == 'form':
             form_elems.append(e)
             fid = e.get('id')
@@ -253,6 +268,10 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
                     elem, parent_of, label_text_of, attrs_map)
             except SkipControl:
                 continue
+            if q != 'option' and elem in fieldset_disabled:
+                # attrs is a copy, the element itself is not modified
+                control_attrs = attrs['__select'] if q == 'select' else attrs
+                control_attrs.setdefault('disabled', 'disabled')
             attrs_map[elem] = attrs
             form.new_control(
                 control_type,
