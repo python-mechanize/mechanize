@@ -1163,8 +1163,38 @@ class DisabledTests(unittest.TestCase):  # {{{
         br = self.assert_pairs(
             '<fieldset disabled>%s</fieldset><input name="out" value="8">' %
             controls, [('out', '8')])
-        for name in ('text', 'area', 'multi', 'button'):
+        for name in ('text', 'area', 'single', 'multi', 'button'):
             self.assertTrue(br.form.find_control(name).disabled)
+
+    def test_disabled_select_default(self):
+        options = '<option>1</option><option>2</option></select>'
+        for html in ('<select name="s" disabled>' + options,
+                     '<fieldset disabled><select name="s">' + options +
+                     '</fieldset>'):
+            br = self.assert_pairs(html, [])
+            control = br.form.find_control('s')
+            self.assertTrue(control.disabled)
+            self.assertFalse(control.get_items()[0].disabled)
+            self.assertRaises(ValueError, br.form.__setitem__, 's', ['2'])
+            control.disabled = False
+            self.assertEqual(br.click_pairs(), [('s', '1')])
+
+    def test_default_click_skips_disabled(self):
+        disabled = '''<fieldset disabled>
+            <button name="a" value="1" formaction="/a">A</button></fieldset>
+            <input type="submit" name="b" value="2" formaction="/b" disabled>
+            '''
+        br = self.assert_pairs(
+            disabled + '<input type="submit" name="c" value="3">',
+            [('c', '3')])
+        self.assertEqual(br.form.click().get_full_url(),
+                         'http://example.com/?c=3')
+        # An explicitly requested control is still used
+        self.assertEqual(br.form.click(name='a').get_full_url(),
+                         'http://example.com/a')
+        br = self.assert_pairs(disabled, [])
+        self.assertEqual(br.form.click().get_full_url(),
+                         'http://example.com/')
 
     def test_disabled_fieldset_legend(self):
         # Only the first legend that is a direct child is exempt, even if it

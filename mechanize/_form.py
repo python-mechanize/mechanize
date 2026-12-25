@@ -269,7 +269,9 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
             except SkipControl:
                 continue
             if q != 'option' and elem in fieldset_disabled:
-                # attrs is a copy, the element itself is not modified
+                # Controls read their disabled state from attrs, so it shows
+                # up in control.attrs/item.attrs, the element is not modified.
+                # For <select>, __select is shared with its <option>s.
                 control_attrs = attrs['__select'] if q == 'select' else attrs
                 control_attrs.setdefault('disabled', 'disabled')
             attrs_map[elem] = attrs

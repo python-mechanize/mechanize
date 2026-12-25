@@ -1492,7 +1492,7 @@ class SelectControl(ListControl):
                         try:
                             o.selected = True
                         finally:
-                            o.disabled = was_disabled
+                            self.disabled = was_disabled
                         break
         elif not self.multiple:
             # Ensure only one item selected.  Choose the last one,
@@ -2265,9 +2265,10 @@ class HTMLForm:
         IMAGEs) can be clicked.
 
         Will click on the first clickable control, subject to the name, type
-        and nr arguments (as for find_control).  If no name, type, id or number
-        is specified and there are no clickable controls, a request will be
-        returned for the form in its current, un-clicked, state.
+        and nr arguments (as for find_control).  If no name, type, id, label or
+        number is specified, disabled controls are skipped, and if there are no
+        enabled clickable controls, a request will be returned for the form in
+        its current, un-clicked, state.
 
         IndexError is raised if any of name, type, id or nr is specified but no
         matching control is found.  ValueError is raised if the HTMLForm has an
@@ -2476,14 +2477,17 @@ class HTMLForm:
                coord,
                return_type,
                request_class=_request.Request):
+        explicit = ((name is not None) or (type is not None) or
+                    (id is not None) or (label is not None) or (nr != 0))
+        # A disabled control is only clicked if it was explicitly requested
+        predicate = None if explicit else lambda c: not c.disabled
         try:
             control = self._find_control(name, type, "clickable", id, label,
-                                         None, nr)
+                                         predicate, nr)
         except ControlNotFoundError:
-            if ((name is not None) or (type is not None) or (id is not None) or
-                    (label is not None) or (nr != 0)):
+            if explicit:
                 raise
-            # no clickable controls, but no control was explicitly requested,
+            # no enabled clickable controls and none was explicitly requested,
             # so return state without clicking any control
             return self._switch_click(return_type, request_class)
         else:

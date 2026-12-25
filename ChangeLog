@@ -1,6 +1,16 @@
 This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
+Unreleased
+	* Controls inside <fieldset disabled> are now disabled, as in browsers.
+	They are not submitted and setting their value raises an error. To use
+	them anyway, for example if a page enables the fieldset using JavaScript,
+	set disabled to False on the control (on the items for checkboxes and
+	radio buttons)
+	* click() and submit() no longer pick a disabled button unless it is
+	explicitly requested
+	* Fix a disabled <select> with no selected <option> being left enabled
+
 2026-11-22 Kovid Goyal
 	* 0.4.11 release
 	* Security: Do not send Basic auth credentials to redirect targets, and drop
