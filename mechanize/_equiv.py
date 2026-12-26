@@ -47,7 +47,7 @@ def replace_entity(match):
         if num > 255:
             return my_unichr(num)
         try:
-            return chr(num).decode('cp1252')
+            return bytes((num,)).decode('cp1252')
         except UnicodeDecodeError:
             return my_unichr(num)
     try:
