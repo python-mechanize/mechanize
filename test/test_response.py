@@ -304,6 +304,17 @@ dog.
         self.assertEqual(response.tell(), 20)
         self.assertEqual(response.read(), b"")
 
+    def testReadlinesAfterWrappedFileClosed(self):
+        from mechanize._response import seek_wrapper
+        response = seek_wrapper(BytesIO(b"one\ntwo\nthree"))
+        self.assertEqual(response.read(), b"one\ntwo\nthree")
+        response.wrapped.close()
+        response.seek(4)
+        self.assertEqual(response.readlines(1), [b"two\n"])
+        self.assertEqual(response.tell(), 8)
+        self.assertEqual(response.readlines(), [b"three"])
+        self.assertEqual(response.readlines(), [])
+
     def testSetDataThenSeekFromEnd(self):
         # set_data() closes the wrapped file, so seeking must not read it again
         from mechanize import response_seek_wrapper
@@ -317,6 +328,8 @@ dog.
 
         response = response_seek_wrapper(ClosingResponse(b"original"))
         response.set_data(b"replaced")
+        response.seek(3, 2)
+        self.assertEqual(response.readlines(), [b"ced"])
         response.seek(3, 2)
         self.assertEqual(response.read(), b"ced")
 
