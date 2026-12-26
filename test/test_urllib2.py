@@ -1854,6 +1854,11 @@ class HeadParserTests(unittest.TestCase):
                 ]),
 
             (
+                b"""<meta http-equiv="refresh"
+                content="0;url=http://example.com/&#65;&#x42;">
+                """, [(b"refresh", b"0;url=http://example.com/AB")]),
+
+            (
                 b"""<meta http-equiv="refresh">
                 """, []),
 
@@ -1861,6 +1866,15 @@ class HeadParserTests(unittest.TestCase):
         for html, result in htmls:
             headers = HTTPEquivParser(html)()
             self.assertEqual(result, headers)
+
+    def test_numeric_entity_cp1252(self):
+        from mechanize._equiv import replace_entity
+        import re
+        pat = re.compile(r'&(\S+?);')
+        # 0x96 is an en-dash in cp1252, not the U+0096 control character
+        self.assertEqual(pat.sub(replace_entity, '&#150;'), '\u2013')
+        # 0x81 is undefined in cp1252, falls back to the codepoint itself
+        self.assertEqual(pat.sub(replace_entity, '&#129;'), '\x81')
 
 
 class A:
