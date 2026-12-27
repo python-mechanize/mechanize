@@ -1,9 +1,11 @@
 """Tests for mechanize._response.seek_wrapper and friends."""
 
 import copy
+import gc
 from io import BytesIO
 from json import JSONDecodeError
 from unittest import TestCase
+from urllib.response import addinfourl
 
 import mechanize
 
@@ -436,6 +438,30 @@ class ResponseJSONTests(TestCase):
         self.addCleanup(response.close)
         self.assertIsInstance(response, mechanize.HTTPError)
         self.assertEqual(response.json(), {"error": "missing"})
+
+
+class UpgradeResponseTests(TestCase):
+
+    # urllib response objects close their file when garbage collected, so
+    # upgrading one must not leave it unreferenced while the file is in use
+
+    def assert_body_readable_after_upgrade(self, make_original):
+        from mechanize._response import upgrade_response
+        # the original response is referenced only by upgrade_response()
+        response = upgrade_response(make_original())
+        gc.collect()
+        self.assertEqual(response.read(), b"body")
+
+    def test_discarded_http_error(self):
+        from mechanize._response import make_headers
+        self.assert_body_readable_after_upgrade(lambda: mechanize.HTTPError(
+            "http://example.com/", 403, "Forbidden", make_headers([]),
+            BytesIO(b"body")))
+
+    def test_discarded_urllib_response(self):
+        from mechanize._response import make_headers
+        self.assert_body_readable_after_upgrade(lambda: addinfourl(
+            BytesIO(b"body"), make_headers([]), "http://example.com/", 200))
 
 
 class DocTests(TestCase):

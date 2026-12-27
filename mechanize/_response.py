@@ -610,9 +610,13 @@ def upgrade_response(response):
     if get_data:
         data = get_data()
 
-    response = closeable_response(response.fp,
-                                  response.info(), response.geturl(), code,
+    original = response
+    response = closeable_response(original.fp,
+                                  original.info(), original.geturl(), code,
                                   msg)
+    # urllib's response objects (including HTTPError) close fp when they are
+    # garbage collected, so keep the original alive as long as fp is in use
+    response._original_response = original
     response = wrapper_class(response)
     if data:
         response.set_data(data)
