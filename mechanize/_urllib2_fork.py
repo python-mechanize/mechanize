@@ -971,10 +971,9 @@ class AbstractBasicAuthHandler:
     def http_error_auth_reqed(self, authreq, host, req, headers):
         # host may be an authority (without userinfo) or a URL with an
         # authority
-        # XXX could be multiple headers
-        authreq = headers.get(authreq, None)
-        if authreq:
-            mo = AbstractBasicAuthHandler.rx.search(authreq)
+        # the server may send several challenges, one per header
+        for challenge in headers.getheaders(authreq):
+            mo = AbstractBasicAuthHandler.rx.search(challenge)
             if mo:
                 scheme, quote, realm = mo.groups()
                 if scheme.lower() == 'basic':
