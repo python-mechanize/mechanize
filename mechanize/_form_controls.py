@@ -547,7 +547,9 @@ class FileControl(ScalarControl):
 
     def add_file(self, file_object, content_type=None, filename=None):
         ''' Add data from the specified file to be uploaded. content_type and
-        filename are sent in the HTTP headers if specified. '''
+        filename are sent in the HTTP headers if specified. If content_type is
+        not specified, it is guessed from the name of file_object, or failing
+        that from filename. '''
         if not hasattr(file_object, "read"):
             raise TypeError("file-like object must have read method")
         if content_type is not None and not isstringlike(content_type):
@@ -555,10 +557,16 @@ class FileControl(ScalarControl):
         if filename is not None and not isstringlike(filename):
             raise TypeError("filename must be None or string-like")
         if content_type is None:
-            # name can be a file descriptor, as for tempfile.TemporaryFile()
+            # name can be a path object, or a file descriptor as for
+            # tempfile.TemporaryFile()
             name = getattr(file_object, 'name', None)
-            if name and isstringlike(name):
-                content_type = guess_type(name)[0]
+            if hasattr(name, '__fspath__'):
+                name = name.__fspath__()
+            for candidate in (name, filename):
+                if candidate and isstringlike(candidate):
+                    content_type = guess_type(candidate)[0]
+                    if content_type:
+                        break
             content_type = content_type or "application/octet-stream"
         self._upload_data.append((file_object, content_type, filename))
 

@@ -3521,14 +3521,25 @@ class UploadTests(_testcase.TestCase):  # {{{
             self.assertIn(
                 b'name="' + name + b'%22%0D%0A%0D%0A%0D%0A"', data)
 
-    def test_file_without_a_string_name(self):
-        # for example tempfile.TemporaryFile(), whose name is a file descriptor
-        upload = BytesIO(b"data")
-        upload.name = 3
-        form = self.make_form()
-        form.find_control("data").add_file(upload, filename="x.csv")
-        self.assertIn(b"Content-Type: application/octet-stream",
-                      form.click().get_data())
+    def test_content_type_guessing(self):
+        class PathLike(object):
+            def __fspath__(self):
+                return "x.png"
+
+        for name, filename, expected in (
+                # tempfile.TemporaryFile() has a file descriptor as its name
+                (3, None, b"application/octet-stream"),
+                (3, "x.txt", b"text/plain"),
+                (None, "x.txt", b"text/plain"),
+                ("tmpfile", "x.txt", b"text/plain"),
+                ("x.png", "x.txt", b"image/png"),
+                (PathLike(), "x.txt", b"image/png")):
+            upload = BytesIO(b"data")
+            upload.name = name
+            form = self.make_form()
+            form.find_control("data").add_file(upload, filename=filename)
+            self.assertIn(b"Content-Type: " + expected + b"\r\n",
+                          form.click().get_data())
 
     def test_file_request_with_filename(self):
         # fill in a file upload form...
