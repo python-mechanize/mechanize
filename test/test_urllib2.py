@@ -1620,6 +1620,22 @@ class HandlerTests(mechanize._testcase.TestCase):
             self.assertIs(cm.exception.hdrs, headers)
         self.assertFalse(hasattr(o, "req"))
 
+    def test_307_does_not_send_an_https_body_over_http(self):
+        h = HTTPRedirectHandler()
+        o = h.parent = MockOpener()
+        for code in 307, 308:
+            with self.assertRaises(mechanize.HTTPError):
+                h.http_error_302(
+                    Request("https://example.com/a", b"some=data"),
+                    MockFile(), code, "Blah",
+                    http_message({"location": "http://example.com/b"}))
+        self.assertFalse(hasattr(o, "req"))
+        # no body is sent after a 302, so it is still followed
+        h.http_error_302(Request("https://example.com/a", b"some=data"),
+                         MockFile(), 302, "Blah",
+                         http_message({"location": "http://example.com/b"}))
+        self.assertEqual(o.req.get_method(), "GET")
+
     def test_basic_auth_not_sent_on_redirect(self):
         # credentials from add_password() must not follow a redirect
         # issued after the 401 retry

@@ -666,6 +666,13 @@ class HTTPRedirectHandler(BaseHandler):
                     req.get_full_url(), code,
                     msg + " - cannot send the request body again",
                     response_headers, fp)
+            if (data is not None
+                    and _url_origin(req.get_full_url())[0] == 'https'
+                    and _url_origin(newurl)[0] == 'http'):
+                raise HTTPError(
+                    req.get_full_url(), code,
+                    msg + " - not sending the request body unencrypted",
+                    response_headers, fp)
             new = Request(
                 newurl,
                 data=data,
