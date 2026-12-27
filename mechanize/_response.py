@@ -257,9 +257,10 @@ class seek_wrapper:
 
     def readlines(self, sizehint=-1):
         pos = self.__pos
-        self.__cache.seek(0, 2)
-        self.__cache.write(self.wrapped.read())
-        self.read_complete = True
+        if not self.read_complete:
+            self.__cache.seek(0, 2)
+            self.__cache.write(self.wrapped.read())
+            self.read_complete = True
         self.__cache.seek(pos)
         data = self.__cache.readlines(sizehint)
         self.__pos = self.__cache.tell()
