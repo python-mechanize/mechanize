@@ -649,14 +649,23 @@ class HTTPRedirectHandler(BaseHandler):
                 headers = OrderedDict(
                     (k, v) for k, v in iteritems(req.headers)
                     if k.lower() not in _CROSS_ORIGIN_STRIP_HEADERS)
+            # 307 and 308 require the request to be repeated with its body
+            data = None
+            if code in (307, 308) and m == "POST" and isinstance(
+                    req.get_data(), (bytes, type(u""))):
+                data = req.get_data()
             new = Request(
                 newurl,
+                data=data,
                 headers=headers,
                 origin_req_host=req.get_origin_req_host(),
                 unverifiable=True,
                 visit=False, method=m if code in (307, 308) else None,
                 timeout=req.timeout)
             new._origin_req = getattr(req, "_origin_req", req)
+            if data is not None and req.has_header("Content-type"):
+                new.add_unredirected_header("Content-type",
+                                            req.get_header("Content-type"))
             return new
         else:
             raise HTTPError(req.get_full_url(), code, msg, headers, fp)

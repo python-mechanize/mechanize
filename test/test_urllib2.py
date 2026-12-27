@@ -1567,6 +1567,25 @@ class HandlerTests(mechanize._testcase.TestCase):
                 self.assertEqual(newreq.get_header("Nonsense"),
                                  "viking=withhold")
 
+    def test_307_and_308_redirects_resend_the_post_body(self):
+        h = HTTPRedirectHandler()
+        o = h.parent = MockOpener()
+        content_type = "multipart/form-data; boundary=x"
+        for code in 307, 308:
+            req = Request("http://example.com/a", b"some=data")
+            req.add_unredirected_header("Content-type", content_type)
+            h.http_error_302(req, MockFile(), code, "Blah",
+                             http_message({"location": "/b"}))
+            self.assertEqual(o.req.get_method(), "POST")
+            self.assertEqual(o.req.get_data(), b"some=data")
+            self.assertEqual(o.req.get_header("Content-type"), content_type)
+        for code in 301, 302, 303:
+            req = Request("http://example.com/a", b"some=data")
+            h.http_error_302(req, MockFile(), code, "Blah",
+                             http_message({"location": "/b"}))
+            self.assertEqual(o.req.get_method(), "GET")
+            self.assertFalse(o.req.has_data())
+
     def test_basic_auth_not_sent_on_redirect(self):
         # credentials from add_password() must not follow a redirect
         # issued after the 401 retry
