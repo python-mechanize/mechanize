@@ -621,9 +621,9 @@ class Browser(UserAgentBase):
         the form matched.
 
         `nr`, if supplied, is the sequence number of the form (where 0 is the
-        first).  Note that control 0 is the first form matching all the other
-        arguments (if supplied); it is not necessarily the first control in the
-        form.  The "global form" (consisting of all form controls not contained
+        first).  Note that form 0 is the first form matching all the other
+        arguments (if supplied); it is not necessarily the first form in the
+        document.  The "global form" (consisting of all form controls not contained
         in any FORM element) is considered not to be part of this sequence and
         to have no name or attributes, so will not be matched unless both name
         and nr are None and no HTML attributes are specified.
