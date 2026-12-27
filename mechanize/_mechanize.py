@@ -681,10 +681,10 @@ class Browser(UserAgentBase):
                 continue
             if predicate is not None and not predicate(form):
                 continue
+            if attrs and not form_attrs_match(form.attrs):
+                continue
             if nr:
                 nr -= 1
-                continue
-            if attrs and not form_attrs_match(form.attrs):
                 continue
             self.form = form
             break  # success

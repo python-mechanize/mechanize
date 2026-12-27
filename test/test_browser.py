@@ -1036,6 +1036,20 @@ class ResponseTests(TestCase):
         self.assertEqual(br.response().read(), newhtml)
         self.assertEqual(list(br.links())[0].url, "eggs")
 
+    def test_select_form_nr_counts_forms_matching_the_attributes(self):
+        browser = TestBrowser()
+        self.addCleanup(browser.close)
+        browser.set_response(mechanize.make_response(
+            b'<form name="a" class="other"></form>'
+            b'<form name="b" class="x"></form>'
+            b'<form name="c" class="x"></form>',
+            [('Content-Type', 'text/html')], 'http://example.com/', 200,
+            'OK'))
+        browser.select_form(class_='x', nr=0)
+        self.assertEqual(browser.form.name, 'b')
+        browser.select_form(class_='x', nr=1)
+        self.assertEqual(browser.form.name, 'c')
+
     def test_select_form(self):
         from mechanize import _response
         br = TestBrowser()
