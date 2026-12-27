@@ -2,6 +2,8 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* readlines() on a gzip response now returns decompressed lines, and
+	read() and readline() accept None as an unlimited size
 	* The Content-Type header, its charset parameter, the Content-Encoding
 	header and HTML file extensions are now matched case-insensitively
 	* A blank Content-Type header or a charset without a value no longer

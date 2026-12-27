@@ -984,6 +984,52 @@ class BrowserTests(TestCase):
             for _ in range(len(data) + 1):
                 self.assertEqual(f.readline(size), expected.readline(size))
 
+    def gzip_response(self, data):
+        class StaticResponse(mechanize.BaseHandler):
+            handler_order = 100
+
+            def http_open(self, request):
+                return mechanize.make_response(
+                    gzip.compress(data, mtime=0),
+                    [('Content-Encoding', 'gzip')], request.full_url).wrapped
+
+        opener = mechanize.build_opener(
+            mechanize.ProxyHandler({}), StaticResponse(), HTTPGzipProcessor())
+        return opener.open('http://example.test/compressed')
+
+    def test_gzip_response_readlines(self):
+        for data in (b'', b'\nfirst\n\nsecond\x00\xff\nlast'):
+            for hint in (None, -2, -1, 0, 1, 2, 7, 8, 1000):
+                with self.subTest(data=data, hint=hint):
+                    response, expected = self.gzip_response(data), BytesIO(data)
+                    self.assertEqual(response.readlines(hint), expected.readlines(hint))
+                    self.assertEqual(response.read(), expected.read())
+                    self.assertEqual(response.readlines(), [])
+
+    def test_gzip_response_mixed_reads(self):
+        data = b'first\nsecond\n\nthird\nlast'
+        response, expected = self.gzip_response(data), BytesIO(data)
+        for method, size in (('read', 2), ('readline', 0), ('readlines', 1),
+                             ('read', 1), ('readline', None), ('readlines', 1),
+                             ('read', None), ('readline', None), ('readlines', None)):
+            with self.subTest(method=method, size=size):
+                self.assertEqual(getattr(response, method)(size), getattr(expected, method)(size))
+        for method in ('read', 'readline'):
+            response = self.gzip_response(data)
+            self.assertEqual(getattr(response, method)(None), getattr(BytesIO(data), method)(None))
+
+    def test_gzip_readlines_checks_trailer(self):
+        from mechanize._gzip import create_gzip_decompressor
+
+        encoded = gzip.compress(b'first\nsecond\n', mtime=0)
+        for damaged, error in ((encoded[:-8] + b'\0' * 4 + encoded[-4:], ValueError),
+                               (encoded[:-1], EOFError),
+                               (encoded + b'garbage', ValueError)):
+            with self.subTest(damaged=damaged):
+                response = create_gzip_decompressor(BytesIO(damaged))
+                with self.assertRaises(error):
+                    response.readlines()
+
     def test_gzip_readline_decompresses_only_what_it_needs(self):
         from mechanize._gzip import create_gzip_decompressor
 
