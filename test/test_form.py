@@ -3521,6 +3521,15 @@ class UploadTests(_testcase.TestCase):  # {{{
             self.assertIn(
                 b'name="' + name + b'%22%0D%0A%0D%0A%0D%0A"', data)
 
+    def test_bytes_filename(self):
+        form = self.make_form()
+        control = form.find_control("data")
+        control.add_file(BytesIO(b"data"), filename=u"\u00e9.txt".encode("utf-8"))
+        self.assertIn(u"\u00e9.txt", str(control))
+        data = form.click().get_data()
+        self.assertIn(u'filename="\u00e9.txt"\r\n'.encode("utf-8"), data)
+        self.assertIn(b"Content-Type: text/plain\r\n", data)
+
     def test_content_type_guessing(self):
         class PathLike(object):
             def __fspath__(self):

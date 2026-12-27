@@ -556,6 +556,8 @@ class FileControl(ScalarControl):
             raise TypeError("content type must be None or string-like")
         if filename is not None and not isstringlike(filename):
             raise TypeError("filename must be None or string-like")
+        if filename is not None and not is_py2:
+            filename = as_unicode(filename, errors='replace')
         if content_type is None:
             # name can be a path object, or a file descriptor as for
             # tempfile.TemporaryFile()
