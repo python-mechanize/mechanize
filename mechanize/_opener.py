@@ -271,9 +271,14 @@ class OpenerDirector(_urllib2_fork.OpenerDirector):
                 size = -1
                 read = 0
                 blocknum = 0
-                if reporthook:
-                    if "content-length" in headers:
+                # a response to HEAD declares a length but has no body
+                if ("content-length" in headers
+                        and req.get_method() != "HEAD"):
+                    try:
                         size = int(headers["content-length"])
+                    except ValueError:
+                        pass
+                if reporthook:
                     reporthook(blocknum, bs, size)
                 while 1:
                     block = fp.read(bs)

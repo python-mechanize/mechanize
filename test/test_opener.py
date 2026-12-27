@@ -284,3 +284,28 @@ class OpenerTests(unittest.TestCase):
                 self.fail()
         finally:
             killfile(filename)
+
+
+class RetrieveLengthTests(unittest.TestCase):
+
+    def retrieve(self, content_length):
+        class Handler(mechanize.BaseHandler):
+
+            def http_open(self, request):
+                return mechanize.make_response(
+                    b'0123456789', [('Content-Length', content_length)],
+                    request.get_full_url(), 200, 'OK')
+
+        opener = mechanize.OpenerDirector()
+        opener.add_handler(Handler())
+        self.addCleanup(opener.close)
+        return opener.retrieve('http://example.com/')
+
+    def test_truncated_download_without_reporthook(self):
+        self.assertRaises(
+            mechanize.ContentTooShortError, self.retrieve, '1000')
+
+    def test_non_numeric_content_length_is_ignored(self):
+        filename, headers = self.retrieve('unknown')
+        with open(filename, 'rb') as f:
+            self.assertEqual(f.read(), b'0123456789')
