@@ -66,6 +66,12 @@ def sha1_digest(data):
     return hashlib.sha1(data).hexdigest()
 
 
+def sha256_digest(data):
+    if not isinstance(data, bytes):
+        data = data.encode('utf-8')
+    return hashlib.sha256(data).hexdigest()
+
+
 def md5_digest(data):
     if not isinstance(data, bytes):
         data = data.encode('utf-8')
@@ -1104,6 +1110,10 @@ class AbstractDigestAuthHandler:
         else:
             entdig = None
 
+        # the server may offer a list, such as "auth,auth-int"
+        if qop is not None and "auth" in [x.strip() for x in qop.split(",")]:
+            qop = "auth"
+
         A1 = "%s:%s:%s" % (user, realm, pw)
         A2 = "%s:%s" % (req.get_method(),
                         # XXX selector: what about proxies and full urls
@@ -1145,10 +1155,13 @@ class AbstractDigestAuthHandler:
     def get_algorithm_impls(self, algorithm):
         # algorithm should be case-insensitive according to RFC2617
         algorithm = algorithm.upper()
+        H = None
         if algorithm == 'MD5':
             H = md5_digest
         elif algorithm == 'SHA':
             H = sha1_digest
+        elif algorithm == 'SHA-256':
+            H = sha256_digest
         # XXX MD5-sess
         KD = lambda s, d: H("%s:%s" % (s, d))  # noqa
         return H, KD
