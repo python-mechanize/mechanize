@@ -1050,6 +1050,21 @@ class ResponseTests(TestCase):
         browser.select_form(class_='x', nr=1)
         self.assertEqual(browser.form.name, 'c')
 
+    def test_select_form_global_form_does_not_match_attributes(self):
+        browser = TestBrowser()
+        self.addCleanup(browser.close)
+        browser.set_response(mechanize.make_response(
+            b'<input name="q"><form name="a" class="x"></form>',
+            [('Content-Type', 'text/html')], 'http://example.com/', 200,
+            'OK'))
+        browser.select_form(predicate=lambda form: True)
+        self.assertIs(browser.form, browser.global_form())
+        browser.select_form(predicate=lambda form: True, class_='x')
+        self.assertEqual(browser.form.name, 'a')
+        self.assertRaises(
+            mechanize.FormNotFoundError, browser.select_form,
+            predicate=lambda form: True, class_='y')
+
     def test_select_form(self):
         from mechanize import _response
         br = TestBrowser()

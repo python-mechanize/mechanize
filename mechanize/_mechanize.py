@@ -625,8 +625,8 @@ class Browser(UserAgentBase):
         arguments (if supplied); it is not necessarily the first control in the
         form.  The "global form" (consisting of all form controls not contained
         in any FORM element) is considered not to be part of this sequence and
-        to have no name, so will not be matched unless both name and nr are
-        None.
+        to have no name or attributes, so will not be matched unless both name
+        and nr are None and no HTML attributes are specified.
 
         You can also match on any HTML attribute of the `<form>` tag by passing
         in the attribute name and value as keyword arguments. To convert HTML
@@ -654,8 +654,8 @@ class Browser(UserAgentBase):
                 "at least one argument must be supplied to specify form")
 
         global_form = self._factory.global_form
-        if nr is None and name is None and predicate is not None and predicate(
-                global_form):
+        if (nr is None and name is None and not attrs
+                and predicate is not None and predicate(global_form)):
             self.form = global_form
             return
 
