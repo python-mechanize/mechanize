@@ -2,6 +2,7 @@ from __future__ import absolute_import
 
 import struct
 import zlib
+from io import BytesIO
 from io import DEFAULT_BUFFER_SIZE
 
 from ._urllib2_fork import BaseHandler
@@ -56,85 +57,73 @@ def read_amt(f, amt):
 class UnzipWrapper:
     def __init__(self, fp):
         self.__decoder = zlib.decompressobj(-zlib.MAX_WBITS)
-        self.__data = b''
-        self.__crc = zlib.crc32(self.__data) & CRC_MASK
+        # decompressed data not yet returned
+        self.__data = BytesIO()
+        self.__crc = zlib.crc32(b'') & CRC_MASK
         self.__fp = fp
         self.__size = 0
         self.__is_fully_read = False
 
     def read(self, sz=-1):
-        amt_read = 0
-        ans = []
-        if self.__data:
-            if sz < 0 or len(self.__data) < sz:
-                ans.append(self.__data)
-                amt_read += len(self.__data)
-                self.__data = b''
-            else:
-                self.__data, ret = self.__data[sz:], self.__data[:sz]
-                return ret
-
-        if not self.__is_fully_read:
-            while not self.__decoder.unused_data and (sz < 0 or amt_read < sz):
-                chunk = self.__fp.read(1024)
-                if chunk:
-                    if self.__decoder.unconsumed_tail:
-                        chunk = self.__decoder.unconsumed_tail + chunk
-                    chunk = self.__decoder.decompress(chunk)
-                    ans.append(chunk)
-                    amt_read += len(chunk)
-                    self.__size += len(chunk)
-                    self.__crc = zlib.crc32(chunk, self.__crc)
-                else:
-                    if not self.__decoder.unused_data:
-                        raise ValueError(
-                            'unexpected end of compressed gzip data,'
-                            ' before reading trailer')
-                    break
-
-            if self.__decoder.unused_data:
-                # End of compressed stream reached
-                tail = self.__decoder.unused_data
-                if len(tail) < 8:
-                    tail += read_amt(self.__fp, 8 - len(tail))
-                # Allow zero padding after the trailer, as the gzip module
-                # does. Other data, such as further gzip members, is not
-                # supported, so fail rather than silently truncate.
-                extra = tail[8:]
-                while True:
-                    if extra.strip(b'\0'):
-                        raise ValueError(
-                            'unsupported trailing data after gzip stream')
-                    extra = self.__fp.read(DEFAULT_BUFFER_SIZE)
-                    if not extra:
-                        break
-                # check CRC, ignore size mismatch
-                crc, size = struct.unpack(b'<LL', tail[:8])
-                if (crc & CRC_MASK) != (self.__crc & CRC_MASK):
-                    raise ValueError(
-                        'gzip stream is corrupted, CRC does not match')
-                self.__is_fully_read = True
+        ans = [self.__data.read(sz)]
+        amt_read = len(ans[0])
+        while not self.__is_fully_read and (sz < 0 or amt_read < sz):
+            chunk = self.__decompress_chunk()
+            ans.append(chunk)
+            amt_read += len(chunk)
 
         ans = b''.join(ans)
         if len(ans) > sz and sz > -1:
-            ans, self.__data = ans[:sz], ans[sz:]
+            ans, self.__data = ans[:sz], BytesIO(ans[sz:])
+        return ans
+
+    def __decompress_chunk(self):
+        ans = b''
+        if not self.__decoder.unused_data:
+            chunk = self.__fp.read(1024)
+            if not chunk:
+                raise ValueError(
+                    'unexpected end of compressed gzip data,'
+                    ' before reading trailer')
+            ans = self.__decoder.decompress(chunk)
+            self.__size += len(ans)
+            self.__crc = zlib.crc32(ans, self.__crc)
+
+        if self.__decoder.unused_data:
+            # End of compressed stream reached
+            tail = self.__decoder.unused_data
+            if len(tail) < 8:
+                tail += read_amt(self.__fp, 8 - len(tail))
+            # Allow zero padding after the trailer, as the gzip module
+            # does. Other data, such as further gzip members, is not
+            # supported, so fail rather than silently truncate.
+            extra = tail[8:]
+            while True:
+                if extra.strip(b'\0'):
+                    raise ValueError(
+                        'unsupported trailing data after gzip stream')
+                extra = self.__fp.read(DEFAULT_BUFFER_SIZE)
+                if not extra:
+                    break
+            # check CRC, ignore size mismatch
+            crc, size = struct.unpack(b'<LL', tail[:8])
+            if (crc & CRC_MASK) != (self.__crc & CRC_MASK):
+                raise ValueError(
+                    'gzip stream is corrupted, CRC does not match')
+            self.__is_fully_read = True
         return ans
 
     def readline(self, sz=-1):
-        # Dont care about making this efficient
-        data = self.read()
-        idx = data.find(b'\n')
-        if idx > -1:
-            if sz < 0 or idx < sz:
-                line, self.__data = data[:idx + 1], data[idx + 1:]
-            else:
-                line, self.__data = data[:sz], data[sz:]
-        else:
-            if sz > -1:
-                line, self.__data = data[:sz], data[sz:]
-            else:
-                line = data
-        return line
+        ans = []
+        amt_read = 0
+        while True:
+            line = self.__data.readline(sz - amt_read if sz > -1 else -1)
+            ans.append(line)
+            amt_read += len(line)
+            if (line.endswith(b'\n') or -1 < sz <= amt_read
+                    or self.__is_fully_read):
+                return b''.join(ans)
+            self.__data = BytesIO(self.__decompress_chunk())
 
     def close(self):
         self.__fp.close()
