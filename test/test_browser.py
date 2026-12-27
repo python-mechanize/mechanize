@@ -907,6 +907,10 @@ class BrowserTests(TestCase):
         self.assertFalse(h.getheaders('content-encoding'))
         self.assertFalse(h.getheaders('content-length'))
 
+    def test_gzip_empty_stream(self):
+        compressed = b''.join(compress_readable_output(BytesIO(b'')))
+        self.assertEqual(b'', gzip.decompress(compressed))
+
     def test_gzip_extra_field(self):
         data = b'compressed response with an optional header'
         compressed = b''.join(compress_readable_output(BytesIO(data)))
