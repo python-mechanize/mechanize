@@ -2,6 +2,16 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* The body of a POST request is now sent again after a 307 or 308
+	redirect, including to another origin. HTTPError is raised if it cannot
+	be sent again (a file or iterator) or if the redirect is from https to
+	http
+	* Digest authentication now handles SHA-256, a list of qop values and
+	multiple challenges. Unsupported algorithms no longer raise
+	UnboundLocalError
+	* Multiple files in one file control are now sent as separate
+	multipart/form-data parts, as browsers do, instead of a nested
+	multipart/mixed part. Servers that expect the old format need updating
 	* Controls inside <fieldset disabled> are now disabled, as in browsers.
 	They are not submitted and setting their value raises an error. To use
 	them anyway, for example if a page enables the fieldset using JavaScript,
