@@ -7,11 +7,13 @@ Unreleased
 	/foobar for /foo, or that leave it using ".."
 	* Basic authentication now works when the server also offers other
 	challenges, in the same header or in separate ones
+	* An unquoted Basic authentication realm now ends at a comma
 	* Quotes and newlines in multipart/form-data names and filenames are now
 	escaped, as browsers do
 	* The content type of an uploaded file is now also guessed from the
 	filename passed to add_file(), and file objects without a string name,
 	such as tempfile.TemporaryFile(), can be uploaded
+	* A bytes filename passed to add_file() is now decoded as UTF-8
 	* The body of a POST request is now sent again after a 307 or 308
 	redirect, including to another origin. HTTPError is raised if it cannot
 	be sent again (a file or iterator) or if the redirect is from https to
