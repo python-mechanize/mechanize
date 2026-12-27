@@ -342,3 +342,22 @@ class RetrieveLengthTests(unittest.TestCase):
         self.retrieve('1000', headers=[('Transfer-Encoding', 'Chunked')],
                       use_reporthook=True)
         self.assertEqual(set(self.sizes), {-1})
+
+    def test_http_equiv_cannot_set_content_length(self):
+        body = (b'<html><head>'
+                b'<meta http-equiv="Content-Length" content="1000">'
+                b'</head></html>')
+        opener = mechanize.OpenerDirector()
+
+        class Handler(mechanize.BaseHandler):
+
+            def http_open(self, request):
+                return mechanize.make_response(
+                    body, [('Content-Type', 'text/html')],
+                    request.get_full_url(), 200, 'OK')
+
+        opener.add_handler(Handler())
+        opener.add_handler(mechanize.HTTPEquivProcessor())
+        self.addCleanup(opener.close)
+        filename, headers = opener.retrieve('http://example.com/')
+        self.assertNotIn('content-length', headers)

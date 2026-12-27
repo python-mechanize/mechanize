@@ -58,6 +58,11 @@ class HTTPEquivProcessor(BaseHandler):
                 pass
             else:
                 for hdr, val in html_headers:
+                    # these describe how the body was transferred, which a
+                    # document cannot know
+                    if hdr.lower() in (b'content-length',
+                                       b'transfer-encoding'):
+                        continue
                     if is_py2:
                         # add a header
                         http_message.dict[hdr.lower()] = val
