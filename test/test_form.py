@@ -3504,6 +3504,13 @@ class UploadTests(_testcase.TestCase):  # {{{
                 "multipart/form-data; boundary="))
         compare_multipart(self, req)
 
+    def test_quotes_and_newlines_in_filename(self):
+        form = self.make_form()
+        form.find_control("data").add_file(
+            BytesIO(b"data"), filename='a"\r\nX: y.txt')
+        self.assertIn(b'name="data"; filename="a%22%0D%0AX: y.txt"\r\n',
+                      form.click().get_data())
+
     def test_file_request_with_filename(self):
         # fill in a file upload form...
         form = self.make_form()
