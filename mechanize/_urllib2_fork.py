@@ -648,6 +648,7 @@ class HTTPRedirectHandler(BaseHandler):
             # the same.
             # TODO: really refresh redirections should be visiting; tricky to
             # fix
+            response_headers = headers
             headers = req.headers
             if not _same_origin(req.get_full_url(), newurl):
                 # Do not leak credentials set by the caller to a different
@@ -656,10 +657,15 @@ class HTTPRedirectHandler(BaseHandler):
                     (k, v) for k, v in iteritems(req.headers)
                     if k.lower() not in _CROSS_ORIGIN_STRIP_HEADERS)
             # 307 and 308 require the request to be repeated with its body
-            data = None
-            if code in (307, 308) and m == "POST" and isinstance(
-                    req.get_data(), (bytes, type(u""))):
-                data = req.get_data()
+            data = req.get_data() if (
+                code in (307, 308) and m == "POST") else None
+            if data is not None and not isinstance(
+                    data, (bytes, str, bytearray, memoryview)):
+                # a file or iterator has already been consumed
+                raise HTTPError(
+                    req.get_full_url(), code,
+                    msg + " - cannot send the request body again",
+                    response_headers, fp)
             new = Request(
                 newurl,
                 data=data,

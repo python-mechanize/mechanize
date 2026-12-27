@@ -1587,6 +1587,39 @@ class HandlerTests(mechanize._testcase.TestCase):
             self.assertEqual(o.req.get_method(), "GET")
             self.assertFalse(o.req.has_data())
 
+    def test_307_resends_body_across_hops_and_origins(self):
+        h = HTTPRedirectHandler()
+        o = h.parent = MockOpener()
+        req = Request("http://example.com/a", b"some=data")
+        req.add_unredirected_header("Content-type", "text/plain")
+        for url in "/b", "http://other.example.com/c":
+            h.http_error_302(req, MockFile(), 307, "Blah",
+                             http_message({"location": url}))
+            req = o.req
+            self.assertEqual(req.get_data(), b"some=data")
+            self.assertEqual(req.get_header("Content-type"), "text/plain")
+
+    def test_307_resends_bytes_like_bodies(self):
+        h = HTTPRedirectHandler()
+        o = h.parent = MockOpener()
+        for data in bytearray(b"some=data"), memoryview(b"some=data"):
+            h.http_error_302(Request("http://example.com/a", data),
+                             MockFile(), 307, "Blah",
+                             http_message({"location": "/b"}))
+            self.assertEqual(o.req.get_data(), b"some=data")
+
+    def test_307_does_not_drop_a_body_that_cannot_be_resent(self):
+        h = HTTPRedirectHandler()
+        o = h.parent = MockOpener()
+        for data in BytesIO(b"some=data"), iter([b"some=data"]):
+            headers = http_message({"location": "/b"})
+            with self.assertRaises(mechanize.HTTPError) as cm:
+                h.http_error_302(Request("http://example.com/a", data),
+                                 MockFile(), 307, "Blah", headers)
+            self.assertEqual(cm.exception.code, 307)
+            self.assertIs(cm.exception.hdrs, headers)
+        self.assertFalse(hasattr(o, "req"))
+
     def test_basic_auth_not_sent_on_redirect(self):
         # credentials from add_password() must not follow a redirect
         # issued after the 401 retry
