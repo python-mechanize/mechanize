@@ -14,6 +14,11 @@ Unreleased
 	truncated download even without a reporthook
 	* http-equiv meta tags can no longer set the Content-Length or
 	Transfer-Encoding headers
+	* select_form(nr=...) now counts only forms that also match the specified
+	HTML attributes, which can change the form selected when the two are
+	combined
+	* select_form() no longer selects the global form when HTML attributes are
+	specified
 
 2026-11-22 Kovid Goyal
 	* 0.4.11 release
