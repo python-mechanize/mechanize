@@ -13,10 +13,13 @@ class IsHtmlTests(TestCase):
                 mechanize._headersutil.is_html(headers, url, allow_xhtml),
                 is_html)
         for allow_xhtml in False, True:
-            check(["text/html"], ".html", True),
+            check(["text/html"], ".html", True)
+            # media types and extensions are case-insensitive
             check(["Text/HTML; charset=utf-8"], ".txt", True)
             check(["TEXT/HTML"], ".txt", True)
+            check(["Application/XHTML+XML"], ".txt", allow_xhtml)
             check([], ".HTML", True)
+            check([], ".XHTML", allow_xhtml)
             check(["text/html", "text/plain"], ".html", True)
             # Content-type takes priority over file extension from URL
             check(["text/html"], ".txt", True)
