@@ -542,8 +542,10 @@ class FileControl(ScalarControl):
         if filename is not None and not isstringlike(filename):
             raise TypeError("filename must be None or string-like")
         if content_type is None:
-            if getattr(file_object, 'name', None):
-                content_type = guess_type(file_object.name)[0]
+            # name can be a file descriptor, as for tempfile.TemporaryFile()
+            name = getattr(file_object, 'name', None)
+            if name and isstringlike(name):
+                content_type = guess_type(name)[0]
             content_type = content_type or "application/octet-stream"
         self._upload_data.append((file_object, content_type, filename))
 

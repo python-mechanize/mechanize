@@ -3504,6 +3504,15 @@ class UploadTests(_testcase.TestCase):  # {{{
                 "multipart/form-data; boundary="))
         compare_multipart(self, req)
 
+    def test_file_without_a_string_name(self):
+        # for example tempfile.TemporaryFile(), whose name is a file descriptor
+        upload = BytesIO(b"data")
+        upload.name = 3
+        form = self.make_form()
+        form.find_control("data").add_file(upload, filename="x.csv")
+        self.assertIn(b"Content-Type: application/octet-stream",
+                      form.click().get_data())
+
     def test_file_request_with_filename(self):
         # fill in a file upload form...
         form = self.make_form()
