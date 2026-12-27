@@ -560,37 +560,18 @@ class FileControl(ScalarControl):
     def _write_mime_data(self, mw, _name, _value):
         # called by HTMLForm
         # assert _name == self.name and _value == ''
-        if len(self._upload_data) < 2:
-            if len(self._upload_data) == 0:
-                file_object = BytesIO()
-                content_type = "application/octet-stream"
+        # one part per file, all having the control's name (RFC 7578, 4.3)
+        uploads = self._upload_data or [
+            (BytesIO(), "application/octet-stream", "")]
+        for file_object, content_type, filename in uploads:
+            if filename is None:
                 filename = ""
-            else:
-                file_object, content_type, filename = self._upload_data[0]
-                if filename is None:
-                    filename = ""
             mw2 = mw.nextpart()
-            fn_part = '; filename="%s"' % filename
-            disp = 'form-data; name="%s"%s' % (self.name, fn_part)
+            disp = 'form-data; name="%s"; filename="%s"' % (
+                self.name, filename)
             mw2.addheader("Content-Disposition", disp, prefix=1)
             fh = mw2.startbody(content_type, prefix=0)
             fh.write(file_object.read())
-        else:
-            # multiple files
-            mw2 = mw.nextpart()
-            disp = 'form-data; name="%s"' % self.name
-            mw2.addheader("Content-Disposition", disp, prefix=1)
-            fh = mw2.startmultipartbody("mixed", prefix=0)
-            for file_object, content_type, filename in self._upload_data:
-                mw3 = mw2.nextpart()
-                if filename is None:
-                    filename = ""
-                fn_part = '; filename="%s"' % filename
-                disp = "file%s" % fn_part
-                mw3.addheader("Content-Disposition", disp, prefix=1)
-                fh2 = mw3.startbody(content_type, prefix=0)
-                fh2.write(file_object.read())
-            mw2.lastpart()
 
     def __str__(self):
         name = self.name

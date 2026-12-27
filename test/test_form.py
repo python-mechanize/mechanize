@@ -3534,32 +3534,25 @@ class UploadTests(_testcase.TestCase):  # {{{
                 "multipart/form-data; boundary="))
         self.assertMultiLineEqual(req.get_data().decode('ascii'), '''\
 --1\r
-Content-Disposition: form-data; name="data"\r
-Content-Type: multipart/mixed;\r
-    boundary=2\r
-\r
---2\r
-Content-Disposition: file; filename="filenamea"\r
+Content-Disposition: form-data; name="data"; filename="filenamea"\r
 Content-Type: application/octet-stream\r
 \r
 blah
 baz
 \r
---2\r
-Content-Disposition: file; filename=""\r
+--1\r
+Content-Disposition: form-data; name="data"; filename=""\r
 Content-Type: application/octet-stream\r
 \r
 rhubarb
 rhubarb
 \r
---2\r
-Content-Disposition: file; filename="filenamec"\r
+--1\r
+Content-Disposition: form-data; name="data"; filename="filenamec"\r
 Content-Type: application/octet-stream\r
 \r
 rheum
 rhaponicum
-\r
---2--\r
 \r
 --1\r
 Content-Disposition: form-data; name="user"\r
