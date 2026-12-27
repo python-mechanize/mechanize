@@ -946,9 +946,6 @@ class HTTPPasswordMgrWithDefaultRealm(HTTPPasswordMgr):
 
 class AbstractBasicAuthHandler:
 
-    # XXX this allows for multiple auth-schemes, but will stupidly pick
-    # the last one with a realm specified.
-
     # allow for double- and single-quoted realm values
     # (single quotes are a violation of the RFC, but appear in the wild)
     rx = re.compile('(?:^|,)'     # start of the string or ','
@@ -974,10 +971,9 @@ class AbstractBasicAuthHandler:
     def http_error_auth_reqed(self, authreq, host, req, headers):
         # host may be an authority (without userinfo) or a URL with an
         # authority
-        # the server may send several challenges, one per header
-        for challenge in headers.getheaders(authreq):
-            mo = AbstractBasicAuthHandler.rx.search(challenge)
-            if mo:
+        # the server may send several challenges, in one or more headers
+        for header in headers.getheaders(authreq):
+            for mo in AbstractBasicAuthHandler.rx.finditer(header):
                 scheme, quote, realm = mo.groups()
                 if scheme.lower() == 'basic':
                     return self.retry_http_basic_auth(host, req, realm)
