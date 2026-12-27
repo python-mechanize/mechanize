@@ -2,6 +2,12 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* The Content-Type header, its charset parameter, the Content-Encoding
+	header and HTML file extensions are now matched case-insensitively
+	* A blank Content-Type header or a charset without a value no longer
+	causes an error when detecting the encoding of a page
+	* compress_readable_output() now produces a valid gzip stream for empty
+	input and no longer fails for input of 4GB or more
 	* A password or HTTPS client certificate added for a path is no longer
 	used for other paths that merely start with the same characters, such as
 	/foobar for /foo, or that leave it using ".."
