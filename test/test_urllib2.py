@@ -1812,6 +1812,22 @@ class HandlerTests(mechanize._testcase.TestCase):
             password_manager, "http://acme.example.com/protected",
             "http://acme.example.com/protected")
 
+    def test_basic_auth_unquoted_realm_ends_at_comma(self):
+        for header, realm in (
+                ('Other realm=a, Basic realm="b"', "b"),
+                ('Basic realm=a b , charset="UTF-8"', "a b")):
+            opener = OpenerDirector()
+            password_manager = MockPasswordManager()
+            auth_handler = mechanize.HTTPBasicAuthHandler(password_manager)
+            http_handler = MockHTTPHandler(
+                401, 'WWW-Authenticate: %s\r\n\r\n' % header)
+            opener.add_handler(auth_handler)
+            opener.add_handler(http_handler)
+            self._test_basic_auth(
+                opener, auth_handler, "Authorization", realm, http_handler,
+                password_manager, "http://acme.example.com/protected",
+                "http://acme.example.com/protected")
+
     def test_basic_auth_with_single_quoted_realm(self):
         self.test_basic_auth(quote_char="'")
 

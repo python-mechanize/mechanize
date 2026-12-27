@@ -955,7 +955,8 @@ class AbstractBasicAuthHandler:
                     # realm=xxx
                     # realm='xxx'
                     # realm="xxx"
-                    'realm=(["\']?)([^"\']*)\\2',
+                    'realm=(?:(["\'])([^"\']*)\\2'
+                    '|([^,"\']*))',  # unquoted, ends at the next ','
                     re.I)
 
     # XXX could pre-emptively send auth info already accepted (RFC 2617,
@@ -974,8 +975,9 @@ class AbstractBasicAuthHandler:
         # the server may send several challenges, in one or more headers
         for header in headers.getheaders(authreq):
             for mo in AbstractBasicAuthHandler.rx.finditer(header):
-                scheme, quote, realm = mo.groups()
+                scheme, quote, quoted, unquoted = mo.groups()
                 if scheme.lower() == 'basic':
+                    realm = quoted if quote else unquoted.rstrip()
                     return self.retry_http_basic_auth(host, req, realm)
 
     def retry_http_basic_auth(self, host, req, realm):
