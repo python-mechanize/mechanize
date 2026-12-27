@@ -192,6 +192,19 @@ class EncodingFinderTests(TestCase):
         response = self.make_response(["utf-8"])
         self.assertEqual(encoding_finder.encoding(response), "utf-8")
 
+    def test_case_insensitive_parameter_name(self):
+        encoding_finder = mechanize._html.EncodingFinder("default")
+        response = mechanize._response.test_response(
+            headers=[("Content-type", "Text/HTML; Charset=KOI8-R")])
+        self.assertEqual(encoding_finder.encoding(response), "KOI8-R")
+
+    def test_no_encoding(self):
+        encoding_finder = mechanize._html.EncodingFinder("default")
+        for ct in ("", " ", "text/html; charset", "text/html; charset="):
+            response = mechanize._response.test_response(
+                headers=[("Content-type", ct)])
+            self.assertEqual(encoding_finder.encoding(response), "default")
+
     def test_unknown_encoding(self):
         encoding_finder = mechanize._html.EncodingFinder("default")
         response = self.make_response(["bogus"])

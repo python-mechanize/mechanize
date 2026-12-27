@@ -92,15 +92,18 @@ def get_encoding_from_response(response, verify=True):
     # so try in order from first to last.
     if response:
         for ct in response.info().getheaders("content-type"):
-            for k, v in split_header_words([ct])[0]:
-                if k == "charset":
-                    if not verify:
-                        return v
-                    try:
-                        codecs.lookup(v)
-                        return v
-                    except LookupError:
-                        continue
+            # the slice copes with a blank header, which has no words
+            for pairs in split_header_words([ct])[:1]:
+                for k, v in pairs:
+                    # v is None for a charset without a value
+                    if k.lower() == "charset" and v is not None:
+                        if not verify:
+                            return v
+                        try:
+                            codecs.lookup(v)
+                            return v
+                        except LookupError:
+                            continue
 
 
 class EncodingFinder:
