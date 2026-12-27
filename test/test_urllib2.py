@@ -1760,6 +1760,17 @@ class HandlerTests(mechanize._testcase.TestCase):
             "http://acme.example.com/protected",
             "http://acme.example.com/protected", )
 
+    def test_password_is_not_used_for_sibling_paths(self):
+        mgr = mechanize.HTTPPasswordMgr()
+        mgr.add_password("realm", "http://example.com/foo", "user", "secret")
+        found = ("user", "secret")
+        for path in ("/foo", "/foo/", "/foo/bar"):
+            self.assertEqual(mgr.find_user_password(
+                "realm", "http://example.com" + path), found, path)
+        for path in ("/foobar", "/foo-private/x", "/fo"):
+            self.assertEqual(mgr.find_user_password(
+                "realm", "http://example.com" + path), (None, None), path)
+
     def test_basic_auth_with_single_quoted_realm(self):
         self.test_basic_auth(quote_char="'")
 

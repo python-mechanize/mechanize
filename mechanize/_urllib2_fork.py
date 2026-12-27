@@ -37,7 +37,6 @@ import hashlib
 import logging
 import os
 import platform
-import posixpath
 import re
 import socket
 import sys
@@ -920,10 +919,11 @@ class HTTPPasswordMgr:
             return True
         if base[0] != test[0]:
             return False
-        common = posixpath.commonprefix((base[1], test[1]))
-        if len(common) == len(base[1]):
-            return True
-        return False
+        # compare whole path segments, "/foo" does not cover "/foobar"
+        prefix = base[1]
+        if not prefix.endswith('/'):
+            prefix += '/'
+        return test[1].startswith(prefix)
 
     def __copy__(self):
         ans = self.__class__()
