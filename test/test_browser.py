@@ -1006,8 +1006,11 @@ class BrowserTests(TestCase):
                 response.fp = stream(encoded)
                 response = HTTPGzipProcessor().https_response(
                     mechanize.Request(response.geturl()), response)
-                with self.assertRaises(ValueError):
-                    response.read()
+                # the error must persist, not turn into an end of file
+                for method in (response.read, response.read,
+                               response.fp.readline):
+                    with self.assertRaises(ValueError):
+                        method()
 
     def test_gzip_truncated_trailer(self):
         encoded = b''.join(compress_readable_output(BytesIO(b'payload')))

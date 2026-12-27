@@ -63,6 +63,7 @@ class UnzipWrapper:
         self.__fp = fp
         self.__size = 0
         self.__is_fully_read = False
+        self.__has_trailing_data = False
 
     def read(self, sz=-1):
         ans = [self.__data.read(sz)]
@@ -78,6 +79,10 @@ class UnzipWrapper:
         return ans
 
     def __decompress_chunk(self):
+        # The offending data has been consumed from the underlying file, so
+        # it cannot be detected again, the error has to be remembered.
+        if self.__has_trailing_data:
+            raise ValueError('unsupported trailing data after gzip stream')
         ans = b''
         if not self.__decoder.unused_data:
             chunk = self.__fp.read(1024)
@@ -100,6 +105,7 @@ class UnzipWrapper:
             extra = tail[8:]
             while True:
                 if extra.strip(b'\0'):
+                    self.__has_trailing_data = True
                     raise ValueError(
                         'unsupported trailing data after gzip stream')
                 extra = self.__fp.read(DEFAULT_BUFFER_SIZE)
