@@ -41,7 +41,8 @@ def compress_readable_output(src_file, compress_level=6):
             prefix_written = True
             data = gzip_prefix() + data
         yield data
-    yield zobj.flush() + struct.pack(b"<LL", crc & CRC_MASK, size)
+    prefix = b"" if prefix_written else gzip_prefix()
+    yield prefix + zobj.flush() + struct.pack(b"<LL", crc & CRC_MASK, size & CRC_MASK)
 
 
 def read_amt(f, amt):
