@@ -77,15 +77,21 @@ def choose_boundary():
     return "-" * 27 + nonce
 
 
-# This cut-n-pasted MimeWriter from standard library is here so can add
-# to HTTP headers rather than message body when appropriate.  It also uses
-# \r\n in place of \n.  This is a bit nasty.
 def _escape_disposition_value(value):
     # as the HTML standard does for names and filenames in multipart/form-data
     value = '%s' % value
     return value.replace('"', '%22').replace('\r', '%0D').replace('\n', '%0A')
 
 
+def _escape_disposition_name(name):
+    # unlike filenames, newlines in names are normalized to CRLF first
+    return _escape_disposition_value(
+        re.sub(r'\r\n|\r|\n', '\r\n', '%s' % name))
+
+
+# This cut-n-pasted MimeWriter from standard library is here so can add
+# to HTTP headers rather than message body when appropriate.  It also uses
+# \r\n in place of \n.  This is a bit nasty.
 class MimeWriter:
     """Generic MIME writer.
 
@@ -382,7 +388,7 @@ class Control:
         # called by HTMLForm
         mw2 = mw.nextpart()
         mw2.addheader(
-            "Content-Disposition", 'form-data; name="%s"' % _escape_disposition_value(
+            "Content-Disposition", 'form-data; name="%s"' % _escape_disposition_name(
                 as_unicode(name)),
             1)
         f = mw2.startbody(prefix=0)
@@ -577,7 +583,7 @@ class FileControl(ScalarControl):
                 filename = ""
             mw2 = mw.nextpart()
             disp = 'form-data; name="%s"; filename="%s"' % (
-                _escape_disposition_value(self.name),
+                _escape_disposition_name(self.name),
                 _escape_disposition_value(filename))
             mw2.addheader("Content-Disposition", disp, prefix=1)
             fh = mw2.startbody(content_type, prefix=0)

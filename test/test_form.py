@@ -3511,6 +3511,16 @@ class UploadTests(_testcase.TestCase):  # {{{
         self.assertIn(b'name="data"; filename="a%22%0D%0AX: y.txt"\r\n',
                       form.click().get_data())
 
+    def test_quotes_and_newlines_in_field_names(self):
+        form = self.make_form()
+        for control in form.controls:
+            if control.name in ("data", "user"):
+                control.__dict__["name"] = control.name + '"\r\n\n\r'
+        data = form.click().get_data()
+        for name in (b"data", b"user"):
+            self.assertIn(
+                b'name="' + name + b'%22%0D%0A%0D%0A%0D%0A"', data)
+
     def test_file_without_a_string_name(self):
         # for example tempfile.TemporaryFile(), whose name is a file descriptor
         upload = BytesIO(b"data")
