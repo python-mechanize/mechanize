@@ -7,7 +7,7 @@ import os
 import re
 import struct
 from io import BytesIO
-from unittest import TestCase
+from unittest import TestCase, mock
 
 import mechanize
 import mechanize._response
@@ -910,6 +910,14 @@ class BrowserTests(TestCase):
     def test_gzip_empty_stream(self):
         compressed = b''.join(compress_readable_output(BytesIO(b'')))
         self.assertEqual(b'', gzip.decompress(compressed))
+
+    def test_gzip_size_of_huge_stream(self):
+        # pretend the input is more than 4GB long
+        with mock.patch('mechanize._gzip.len', create=True,
+                        return_value=(1 << 32) + 7):
+            compressed = b''.join(
+                compress_readable_output(BytesIO(b'payload')))
+        self.assertEqual(struct.pack('<L', 7), compressed[-4:])
 
     def test_gzip_extra_field(self):
         data = b'compressed response with an optional header'

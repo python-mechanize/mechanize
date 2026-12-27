@@ -29,20 +29,19 @@ def compress_readable_output(src_file, compress_level=6):
     size = 0
     zobj = zlib.compressobj(compress_level, zlib.DEFLATED, -zlib.MAX_WBITS,
                             zlib.DEF_MEM_LEVEL, zlib.Z_DEFAULT_STRATEGY)
-    prefix_written = False
+    # emitted with the first chunk of output, even if src_file is empty
+    prefix = gzip_prefix()
     while True:
         data = src_file.read(DEFAULT_BUFFER_SIZE)
         if not data:
             break
         size += len(data)
         crc = zlib.crc32(data, crc)
-        data = zobj.compress(data)
-        if not prefix_written:
-            prefix_written = True
-            data = gzip_prefix() + data
-        yield data
-    prefix = b"" if prefix_written else gzip_prefix()
-    yield prefix + zobj.flush() + struct.pack(b"<LL", crc & CRC_MASK, size & CRC_MASK)
+        yield prefix + zobj.compress(data)
+        prefix = b''
+    # ISIZE is the size of the input modulo 2**32 (RFC 1952)
+    trailer = struct.pack(b"<LL", crc & CRC_MASK, size & 0xffffffff)
+    yield prefix + zobj.flush() + trailer
 
 
 def read_amt(f, amt):
