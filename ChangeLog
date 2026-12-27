@@ -19,6 +19,9 @@ Unreleased
 	combined
 	* select_form() no longer selects the global form when HTML attributes are
 	specified
+	* links() and find_link() now parse the links only once per page and return
+	the same Link objects on every call, so changes made to a Link persist until
+	a new page is loaded
 
 2026-11-22 Kovid Goyal
 	* 0.4.11 release
