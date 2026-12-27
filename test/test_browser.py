@@ -962,6 +962,21 @@ class BrowserTests(TestCase):
             for _ in range(len(data) + 1):
                 self.assertEqual(f.readline(size), expected.readline(size))
 
+    def test_gzip_readline_decompresses_only_what_it_needs(self):
+        from mechanize._gzip import create_gzip_decompressor
+
+        data = b''.join(b'line %d\n' % i for i in range(20000))
+        raw = BytesIO(
+            b''.join(compress_readable_output(BytesIO(data))))
+        f = create_gzip_decompressor(raw)
+        self.assertEqual(f.readline(), b'line 0\n')
+        self.assertLess(raw.tell(), len(raw.getvalue()) // 2)
+        self.assertEqual(f.readline(), b'line 1\n')
+        self.assertEqual(f.read(3), b'lin')
+        self.assertEqual(f.readline(), b'e 2\n')
+        self.assertEqual(f.read(), data[len(b'line 0\nline 1\nline 2\n'):])
+        self.assertEqual(f.readline(), b'')
+
     def test_gzip_padding_does_not_hide_bad_crc(self):
         encoded = b''.join(compress_readable_output(BytesIO(b'payload')))
         encoded = encoded[:-8] + b'\0' * 4 + encoded[-4:] + b'\0'
