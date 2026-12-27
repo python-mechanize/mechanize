@@ -11,6 +11,7 @@ to mechanize.
 # CacheFTPHandler (hard to write)
 # parse_keqv_list, parse_http_list
 
+import hashlib
 import os
 import sys
 import unittest
@@ -1738,6 +1739,34 @@ class HandlerTests(mechanize._testcase.TestCase):
         self.assertIsNotNone(req._tunnel_host)
         self.assertEqual(req.get_host(), "proxy.example.com:3128")
         self.assertEqual(req.get_header("Proxy-authorization"), "FooBar")
+
+    def test_digest_auth_qop_list_and_sha256(self):
+        password_manager = mechanize.HTTPPasswordMgr()
+        url = "http://example.com/"
+        password_manager.add_password("realm", url, "user", "password")
+        handler = mechanize.HTTPDigestAuthHandler(password_manager)
+        handler.get_cnonce = lambda nonce: "cnonce"
+
+        for algorithm, hasher in (("MD5", hashlib.md5),
+                                  ("SHA-256", hashlib.sha256)):
+            def h(data):
+                return hasher(data.encode("ascii")).hexdigest()
+
+            handler.last_nonce = None
+            auth = handler.get_authorization(
+                Request(url), {"realm": "realm", "nonce": "nonce",
+                               "qop": "auth, auth-int",
+                               "algorithm": algorithm})
+            expected = h(":".join((h("user:realm:password"), "nonce",
+                                   "00000001", "cnonce", "auth",
+                                   h("GET:/"))))
+            self.assertIn('response="%s"' % expected, auth)
+            self.assertIn("qop=auth, nc=00000001", auth)
+
+        # an unsupported algorithm is declined rather than crashing
+        self.assertIsNone(handler.get_authorization(
+            Request(url), {"realm": "realm", "nonce": "nonce",
+                           "algorithm": "MD5-sess"}))
 
     def test_basic_and_digest_auth_handlers(self):
         # HTTPDigestAuthHandler threw an exception if it couldn't handle a 40*
