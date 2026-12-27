@@ -80,6 +80,12 @@ def choose_boundary():
 # This cut-n-pasted MimeWriter from standard library is here so can add
 # to HTTP headers rather than message body when appropriate.  It also uses
 # \r\n in place of \n.  This is a bit nasty.
+def _escape_disposition_value(value):
+    # as the HTML standard does for names and filenames in multipart/form-data
+    value = '%s' % value
+    return value.replace('"', '%22').replace('\r', '%0D').replace('\n', '%0A')
+
+
 class MimeWriter:
     """Generic MIME writer.
 
@@ -376,7 +382,8 @@ class Control:
         # called by HTMLForm
         mw2 = mw.nextpart()
         mw2.addheader(
-            "Content-Disposition", 'form-data; name="%s"' % as_unicode(name),
+            "Content-Disposition", 'form-data; name="%s"' % _escape_disposition_value(
+                as_unicode(name)),
             1)
         f = mw2.startbody(prefix=0)
         f.write(value)
@@ -568,7 +575,8 @@ class FileControl(ScalarControl):
                 filename = ""
             mw2 = mw.nextpart()
             disp = 'form-data; name="%s"; filename="%s"' % (
-                self.name, filename)
+                _escape_disposition_value(self.name),
+                _escape_disposition_value(filename))
             mw2.addheader("Content-Disposition", disp, prefix=1)
             fh = mw2.startbody(content_type, prefix=0)
             fh.write(file_object.read())
