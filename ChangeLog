@@ -10,6 +10,10 @@ Unreleased
 	* click() and submit() no longer pick a disabled button unless it is
 	explicitly requested
 	* Fix a disabled <select> with no selected <option> being left enabled
+	* retrieve() and urlretrieve() now raise ContentTooShortError for a
+	truncated download even without a reporthook
+	* http-equiv meta tags can no longer set the Content-Length or
+	Transfer-Encoding headers
 
 2026-11-22 Kovid Goyal
 	* 0.4.11 release
