@@ -1058,7 +1058,10 @@ class AbstractDigestAuthHandler:
         self.retried = 0
 
     def http_error_auth_reqed(self, auth_header, host, req, headers):
-        authreq = headers.get(auth_header, None)
+        # the server may send several challenges, one per header
+        challenges = [
+            x for x in headers.getheaders(auth_header)
+            if x.lower().split()[:1] == ['digest']]
         if self.retried > 5:
             # Don't fail endlessly - if we failed once, we'll probably
             # fail a second time. Hm. Unless the Password Manager is
@@ -1069,15 +1072,18 @@ class AbstractDigestAuthHandler:
                             headers, None)
         else:
             self.retried += 1
-        if authreq:
-            scheme = authreq.split()[0]
-            if scheme.lower() == 'digest':
-                return self.retry_http_digest_auth(req, authreq)
+        if challenges:
+            return self.retry_http_digest_auth(req, *challenges)
 
-    def retry_http_digest_auth(self, req, auth):
-        token, challenge = auth.split(' ', 1)
-        chal = parse_keqv_list(parse_http_list(challenge))
-        auth = self.get_authorization(req, chal)
+    def retry_http_digest_auth(self, req, *challenges):
+        # answer the first challenge we are able to, the server lists them in
+        # order of preference
+        for header in challenges:
+            challenge = header.partition(' ')[2]
+            chal = parse_keqv_list(parse_http_list(challenge))
+            auth = self.get_authorization(req, chal)
+            if auth:
+                break
         if auth:
             auth_val = 'Digest %s' % auth
             if req.get_header(self.auth_header, None) == auth_val:

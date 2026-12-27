@@ -1836,6 +1836,25 @@ class HandlerTests(mechanize._testcase.TestCase):
             Request(url), {"realm": "realm", "nonce": "nonce",
                            "algorithm": "MD5-sess"}))
 
+    def test_digest_auth_picks_the_first_supported_challenge(self):
+        password_manager = mechanize.HTTPPasswordMgr()
+        password_manager.add_password(
+            "realm", "http://example.com/", "user", "password")
+        template = 'Digest realm="realm", nonce="nonce", algorithm=%s'
+        for offered, chosen in (
+                (("SHA-512-256", "SHA-256", "MD5"), "SHA-256"),
+                (("MD5", "SHA-256"), "MD5")):
+            handler = mechanize.HTTPDigestAuthHandler(password_manager)
+            opener = handler.parent = MockOpener()
+            headers = http_message({})
+            headers["WWW-Authenticate"] = 'Basic realm="realm"'
+            for algorithm in offered:
+                headers["WWW-Authenticate"] = template % algorithm
+            handler.http_error_401(Request("http://example.com/"),
+                                   MockFile(), 401, "Unauthorized", headers)
+            self.assertIn('algorithm="%s"' % chosen,
+                          opener.req.get_header("Authorization"))
+
     def test_basic_and_digest_auth_handlers(self):
         # HTTPDigestAuthHandler threw an exception if it couldn't handle a 40*
         # response (http://python.org/sf/1479302), where it should instead
