@@ -271,9 +271,7 @@ class OpenerDirector(_urllib2_fork.OpenerDirector):
                 size = -1
                 read = 0
                 blocknum = 0
-                # a response to HEAD declares a length but has no body
-                if ("content-length" in headers
-                        and req.get_method() != "HEAD"):
+                if "content-length" in headers:
                     try:
                         size = int(headers["content-length"])
                     except ValueError:
@@ -295,7 +293,10 @@ class OpenerDirector(_urllib2_fork.OpenerDirector):
             fp.close()
 
         # raise exception if actual size does not match content-length header
-        if size >= 0 and read < size:
+        # A response to HEAD declares a length but has no body. A redirected
+        # HEAD may be followed with GET, so a body that did arrive is checked.
+        bodiless = req.get_method() == "HEAD" and read == 0
+        if size >= 0 and read < size and not bodiless:
             raise ContentTooShortError(
                 "retrieval incomplete: "
                 "got only %i out of %i bytes" % (read, size),

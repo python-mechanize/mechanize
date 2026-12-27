@@ -288,18 +288,33 @@ class OpenerTests(unittest.TestCase):
 
 class RetrieveLengthTests(unittest.TestCase):
 
-    def retrieve(self, content_length):
+    def retrieve(self, content_length, body=b'0123456789', method=None,
+                 redirect=None, use_reporthook=False):
         class Handler(mechanize.BaseHandler):
 
             def http_open(self, request):
+                url = request.get_full_url()
+                if redirect and url.endswith('/redirect'):
+                    return mechanize.make_response(
+                        b'', [('Location', '/target')], url, redirect, 'Moved')
                 return mechanize.make_response(
-                    b'0123456789', [('Content-Length', content_length)],
-                    request.get_full_url(), 200, 'OK')
+                    b'' if request.get_method() == 'HEAD' else body,
+                    [('Content-Length', content_length)], url, 200, 'OK')
 
         opener = mechanize.OpenerDirector()
-        opener.add_handler(Handler())
+        for handler in (Handler(), mechanize.HTTPRedirectHandler(),
+                        mechanize.HTTPErrorProcessor()):
+            opener.add_handler(handler)
         self.addCleanup(opener.close)
-        return opener.retrieve('http://example.com/')
+        url = 'http://example.com/' + ('redirect' if redirect else '')
+        self.sizes = []
+
+        def reporthook(block, block_size, size):
+            self.sizes.append(size)
+
+        return opener.retrieve(
+            mechanize.Request(url, method=method),
+            reporthook=reporthook if use_reporthook else None)
 
     def test_truncated_download_without_reporthook(self):
         self.assertRaises(
@@ -309,3 +324,15 @@ class RetrieveLengthTests(unittest.TestCase):
         filename, headers = self.retrieve('unknown')
         with open(filename, 'rb') as f:
             self.assertEqual(f.read(), b'0123456789')
+
+    def test_head_is_not_truncated(self):
+        for redirect in (None, 307):
+            self.retrieve('10', method='HEAD', redirect=redirect,
+                          use_reporthook=True)
+            self.assertEqual(set(self.sizes), {10})
+
+    def test_truncated_download_after_head_redirected_to_get(self):
+        for use_reporthook in (False, True):
+            self.assertRaises(
+                mechanize.ContentTooShortError, self.retrieve, '1000',
+                method='HEAD', redirect=302, use_reporthook=use_reporthook)
