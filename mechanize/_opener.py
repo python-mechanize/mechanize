@@ -271,7 +271,10 @@ class OpenerDirector(_urllib2_fork.OpenerDirector):
                 size = -1
                 read = 0
                 blocknum = 0
-                if "content-length" in headers:
+                # Content-Length does not apply to a chunked body
+                chunked = headers.get(
+                    "transfer-encoding", "").lower() == "chunked"
+                if "content-length" in headers and not chunked:
                     try:
                         size = int(headers["content-length"])
                     except ValueError:

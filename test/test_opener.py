@@ -289,7 +289,7 @@ class OpenerTests(unittest.TestCase):
 class RetrieveLengthTests(unittest.TestCase):
 
     def retrieve(self, content_length, body=b'0123456789', method=None,
-                 redirect=None, use_reporthook=False):
+                 redirect=None, use_reporthook=False, headers=()):
         class Handler(mechanize.BaseHandler):
 
             def http_open(self, request):
@@ -299,7 +299,8 @@ class RetrieveLengthTests(unittest.TestCase):
                         b'', [('Location', '/target')], url, redirect, 'Moved')
                 return mechanize.make_response(
                     b'' if request.get_method() == 'HEAD' else body,
-                    [('Content-Length', content_length)], url, 200, 'OK')
+                    [('Content-Length', content_length)] + list(headers),
+                    url, 200, 'OK')
 
         opener = mechanize.OpenerDirector()
         for handler in (Handler(), mechanize.HTTPRedirectHandler(),
@@ -336,3 +337,8 @@ class RetrieveLengthTests(unittest.TestCase):
             self.assertRaises(
                 mechanize.ContentTooShortError, self.retrieve, '1000',
                 method='HEAD', redirect=302, use_reporthook=use_reporthook)
+
+    def test_content_length_is_ignored_for_chunked_responses(self):
+        self.retrieve('1000', headers=[('Transfer-Encoding', 'Chunked')],
+                      use_reporthook=True)
+        self.assertEqual(set(self.sizes), {-1})
