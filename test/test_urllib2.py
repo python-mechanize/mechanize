@@ -1771,6 +1771,17 @@ class HandlerTests(mechanize._testcase.TestCase):
             self.assertEqual(mgr.find_user_password(
                 "realm", "http://example.com" + path), (None, None), path)
 
+    def test_password_path_matching(self):
+        mgr = mechanize.HTTPPasswordMgr()
+        mgr.add_password("realm", "http://example.com/foo", "user", "secret")
+        found = ("user", "secret")
+        for path in ("/foo;sid=1", "/bar/../foo", "/foo/./x"):
+            self.assertEqual(mgr.find_user_password(
+                "realm", "http://example.com" + path), found, path)
+        for path in ("/foo/../x", "/foo/%2e%2E/x", "/foo%2Fbar"):
+            self.assertEqual(mgr.find_user_password(
+                "realm", "http://example.com" + path), (None, None), path)
+
     def test_basic_auth_offered_after_another_scheme(self):
         opener = OpenerDirector()
         password_manager = MockPasswordManager()

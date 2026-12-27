@@ -895,7 +895,9 @@ class HTTPPasswordMgr:
             # URI
             scheme = parts[0]
             authority = parts[1]
-            path = parts[2] or '/'
+            # "/foo/../bar" is not below "/foo"
+            path = _rfc3986.remove_dot_segments(
+                re.sub('(?i)%2e', '.', parts[2])) or '/'
         else:
             # host or host:port
             scheme = None
@@ -919,11 +921,12 @@ class HTTPPasswordMgr:
             return True
         if base[0] != test[0]:
             return False
-        # compare whole path segments, "/foo" does not cover "/foobar"
+        # compare whole path segments, "/foo" does not cover "/foobar", but
+        # does cover "/foo;params"
         prefix = base[1]
-        if not prefix.endswith('/'):
-            prefix += '/'
-        return test[1].startswith(prefix)
+        if prefix.endswith('/'):
+            return test[1].startswith(prefix)
+        return test[1].startswith((prefix + '/', prefix + ';'))
 
     def __copy__(self):
         ans = self.__class__()
