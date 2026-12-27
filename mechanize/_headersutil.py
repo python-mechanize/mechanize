@@ -22,7 +22,7 @@ from .polyglot import is_string
 def is_html_file_extension(url, allow_xhtml):
     if url is None:
         return False
-    ext = os.path.splitext(_rfc3986.urlsplit(url)[2])[1]
+    ext = os.path.splitext(_rfc3986.urlsplit(url)[2])[1].lower()
     html_exts = [".htm", ".html"]
     if allow_xhtml:
         html_exts += [".xhtml"]
@@ -42,7 +42,7 @@ def is_html(ct_headers, url=None, allow_xhtml=False):
         return is_html_file_extension(url, allow_xhtml)
     first_header = headers[0]
     first_parameter = first_header[0]
-    ct = first_parameter[0]
+    ct = first_parameter[0].lower()
     html_types = ["text/html"]
     if allow_xhtml:
         html_types += [

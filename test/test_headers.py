@@ -14,6 +14,9 @@ class IsHtmlTests(TestCase):
                 is_html)
         for allow_xhtml in False, True:
             check(["text/html"], ".html", True),
+            check(["Text/HTML; charset=utf-8"], ".txt", True)
+            check(["TEXT/HTML"], ".txt", True)
+            check([], ".HTML", True)
             check(["text/html", "text/plain"], ".html", True)
             # Content-type takes priority over file extension from URL
             check(["text/html"], ".txt", True)
