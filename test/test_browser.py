@@ -1065,6 +1065,21 @@ class ResponseTests(TestCase):
             mechanize.FormNotFoundError, browser.select_form,
             predicate=lambda form: True, class_='y')
 
+    def test_links_are_parsed_once_per_response(self):
+        browser = TestBrowser()
+        self.addCleanup(browser.close)
+
+        def load(body):
+            browser.set_response(mechanize.make_response(
+                body, [('Content-Type', 'text/html')], 'http://example.com/',
+                200, 'OK'))
+
+        load(b'<a href="/first">first</a>')
+        links = browser.links()
+        self.assertIs(browser.links(), links)
+        load(b'<a href="/second">second</a>')
+        self.assertEqual([link.url for link in browser.links()], ['/second'])
+
     def test_select_form(self):
         from mechanize import _response
         br = TestBrowser()

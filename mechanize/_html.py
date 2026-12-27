@@ -321,7 +321,7 @@ class Factory:
         """Return tuple of mechanize.Link-like objects.  """
         if self._current_links is lazy:
             self._current_links = self._get_links()
-        return self._get_links()
+        return self._current_links
 
     def _get_links(self):
         if self.root is None:
