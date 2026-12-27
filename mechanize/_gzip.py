@@ -198,7 +198,7 @@ class HTTPGzipProcessor(BaseHandler):
         h = response.info()
         enc_hdrs = h.getheaders("Content-encoding")
         for enc_hdr in enc_hdrs:
-            if "gzip" in enc_hdr:
+            if "gzip" in enc_hdr.lower():
                 response._set_fp(create_gzip_decompressor(response.fp))
                 del h['Content-encoding']
                 del h['Content-length']

@@ -907,6 +907,16 @@ class BrowserTests(TestCase):
         self.assertFalse(h.getheaders('content-encoding'))
         self.assertFalse(h.getheaders('content-length'))
 
+    def test_gzip_content_encoding_case(self):
+        url = "https://www.example.com/"
+        p = HTTPGzipProcessor()
+        r = MockResponse(
+            url,
+            data=b''.join(compress_readable_output(BytesIO(b'payload'))),
+            info={'Content-Encoding': 'GZip', 'Content-Length': '1'})
+        r = p.https_response(mechanize.Request(url), r)
+        self.assertEqual(r.read(), b'payload')
+
     def test_gzip_empty_stream(self):
         compressed = b''.join(compress_readable_output(BytesIO(b'')))
         self.assertEqual(b'', gzip.decompress(compressed))
