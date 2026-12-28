@@ -17,7 +17,6 @@ included with the distribution).
 """
 
 from __future__ import absolute_import
-from functools import partial
 import copy
 from io import BytesIO
 import json
@@ -344,7 +343,7 @@ class eoffile:
         return self
 
     def __next__(self):
-        return b""
+        raise StopIteration
     next = __next__
 
     def close(self):
@@ -416,8 +415,18 @@ class closeable_response:
             self.fileno = self.fp.fileno
         else:
             self.fileno = lambda: None
-        self.__iter__ = self.fp.__iter__
-        self.next = partial(next, self.fp)
+
+    # These must be defined on the class, as python ignores special methods
+    # set on instances. Using self.readline means that close() is respected.
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        line = self.readline()
+        if not line:
+            raise StopIteration
+        return line
+    next = __next__
 
     def __repr__(self):
         return '<%s at %s whose fp = %r>' % (self.__class__.__name__,

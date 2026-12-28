@@ -481,6 +481,27 @@ class CloseableResponseTests(TestCase):
                 self.assertEqual(response.readline(), b'')
                 self.assertEqual(response.readlines(), [])
 
+    def test_iteration(self):
+        data = b'first\nsecond\nlast'
+        for fp in (BytesIO(data),
+                   create_gzip_decompressor(BytesIO(gzip.compress(data)))):
+            with self.subTest(fp=fp):
+                response = closeable_response(fp, make_headers([]), 'url')
+                self.assertIs(iter(response), response)
+                self.assertEqual(next(response), b'first\n')
+                self.assertEqual(response.next(), b'second\n')
+                self.assertEqual(list(response), [b'last'])
+                self.assertEqual(list(response), [])
+
+    def test_close_ends_iteration(self):
+        response = closeable_response(
+            BytesIO(b'first\nsecond\n'), make_headers([]), 'url')
+        lines = iter(response)
+        self.assertEqual(next(lines), b'first\n')
+        response.close()
+        self.assertRaises(StopIteration, next, lines)
+        self.assertEqual(list(response), [])
+
 
 class DocTests(TestCase):
     def test_read_complete(self):
