@@ -1,6 +1,7 @@
 from __future__ import absolute_import
 
 import struct
+from operator import index
 import zlib
 from io import BytesIO
 from io import DEFAULT_BUFFER_SIZE
@@ -66,6 +67,7 @@ class UnzipWrapper:
         self.__has_trailing_data = False
 
     def read(self, sz=-1):
+        sz = -1 if sz is None else index(sz)
         ans = [self.__data.read(sz)]
         amt_read = len(ans[0])
         while not self.__is_fully_read and (sz < 0 or amt_read < sz):
@@ -120,6 +122,7 @@ class UnzipWrapper:
         return ans
 
     def readline(self, sz=-1):
+        sz = -1 if sz is None else index(sz)
         ans = []
         amt_read = 0
         while True:
@@ -130,6 +133,17 @@ class UnzipWrapper:
                     or self.__is_fully_read):
                 return b''.join(ans)
             self.__data = BytesIO(self.__decompress_chunk())
+
+    def readlines(self, sizehint=-1):
+        sizehint = -1 if sizehint is None else index(sizehint)
+        lines = []
+        size = 0
+        for line in self:
+            lines.append(line)
+            size += len(line)
+            if 0 < sizehint <= size:
+                break
+        return lines
 
     def close(self):
         self.__fp.close()
