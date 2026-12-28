@@ -1,11 +1,11 @@
 from __future__ import absolute_import
 
 import struct
-from operator import index
 import zlib
 from io import BytesIO
 from io import DEFAULT_BUFFER_SIZE
 
+from ._response import normalize_read_size
 from ._urllib2_fork import BaseHandler
 
 
@@ -67,7 +67,7 @@ class UnzipWrapper:
         self.__has_trailing_data = False
 
     def read(self, sz=-1):
-        sz = -1 if sz is None else index(sz)
+        sz = normalize_read_size(sz)
         ans = [self.__data.read(sz)]
         amt_read = len(ans[0])
         while not self.__is_fully_read and (sz < 0 or amt_read < sz):
@@ -122,7 +122,7 @@ class UnzipWrapper:
         return ans
 
     def readline(self, sz=-1):
-        sz = -1 if sz is None else index(sz)
+        sz = normalize_read_size(sz)
         ans = []
         amt_read = 0
         while True:
@@ -135,7 +135,7 @@ class UnzipWrapper:
             self.__data = BytesIO(self.__decompress_chunk())
 
     def readlines(self, sizehint=-1):
-        sizehint = -1 if sizehint is None else index(sizehint)
+        sizehint = normalize_read_size(sizehint)
         lines = []
         size = 0
         for line in self:
