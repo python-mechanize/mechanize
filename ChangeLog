@@ -2,6 +2,8 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* readlines() on a closed response now returns an empty list instead of
+	buffered data or an error
 	* readlines() on a gzip response now returns decompressed lines, and
 	read() and readline() accept None as an unlimited size
 	* The Content-Type header, its charset parameter, the Content-Encoding

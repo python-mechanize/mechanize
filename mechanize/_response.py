@@ -337,6 +337,9 @@ class eoffile:
     def readline(self, size=-1):
         return b""
 
+    def readlines(self, sizehint=-1):
+        return []
+
     def __iter__(self):
         return self
 

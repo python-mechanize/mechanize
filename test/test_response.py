@@ -2,12 +2,15 @@
 
 import copy
 import gc
+import gzip
 from io import BytesIO
 from json import JSONDecodeError
 from unittest import TestCase
 from urllib.response import addinfourl
 
 import mechanize
+from mechanize._gzip import create_gzip_decompressor
+from mechanize._response import closeable_response, make_headers
 
 
 class TestUnSeekable:
@@ -462,6 +465,21 @@ class UpgradeResponseTests(TestCase):
         from mechanize._response import make_headers
         self.assert_body_readable_after_upgrade(lambda: addinfourl(
             BytesIO(b"body"), make_headers([]), "http://example.com/", 200))
+
+
+class CloseableResponseTests(TestCase):
+
+    def test_reads_after_close_return_nothing(self):
+        compressed = gzip.compress(b'first\nsecond\n')
+        for fp in (BytesIO(b'first\nsecond\n'),
+                   create_gzip_decompressor(BytesIO(compressed))):
+            with self.subTest(fp=fp):
+                response = closeable_response(fp, make_headers([]), 'url')
+                self.assertEqual(response.readline(), b'first\n')
+                response.close()
+                self.assertEqual(response.read(), b'')
+                self.assertEqual(response.readline(), b'')
+                self.assertEqual(response.readlines(), [])
 
 
 class DocTests(TestCase):
