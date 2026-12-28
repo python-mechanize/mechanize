@@ -1503,9 +1503,10 @@ class SelectControl(ListControl):
                         break
         elif not self.multiple:
             # Ensure only one item selected.  Choose the last one,
-            # following IE and Firefox.
+            # following IE and Firefox.  Not through o.selected, which can't
+            # be changed if the item or this control is disabled.
             for o in found[:-1]:
-                o.selected = False
+                o.__dict__["_selected"] = False
 
 
 # ---------------------------------------------------
