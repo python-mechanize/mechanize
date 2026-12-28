@@ -28,9 +28,9 @@ _LABEL_TEXT_EXCLUDED_SUBTREES = frozenset((
 
 
 def label_text(elem):
-    # Return the text of a <label> element, including text inside nested
-    # inline elements, in document order. Comments are ignored and the text of
-    # embedded controls is excluded. Iterative, so that deeply nested
+    # Return the text of a <label> or <option> element, including text inside
+    # nested inline elements, in document order. Comments are ignored and the
+    # text of embedded controls is excluded. Iterative, so that deeply nested
     # documents cannot exhaust the recursion limit.
     ans = []
     if elem.text:
@@ -133,7 +133,8 @@ def parse_button(elem, parent_of, label_text_of, attrs_map):
 def parse_option(elem, parent_of, label_text_of, attrs_map):
     ctype, name, attrs = parse_control(elem, parent_of, label_text_of)
     og = parent_of(elem, 'optgroup')
-    contents = (elem.text or '').strip()
+    # As in browsers, only ASCII whitespace is stripped and collapsed
+    contents = re.sub(r'[ \t\n\f\r]+', ' ', label_text(elem)).strip(' ')
     attrs['contents'] = contents
     attrs['value'] = attrs.get('value', contents)
     attrs['label'] = attrs.get('label', contents)
