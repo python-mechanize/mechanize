@@ -978,6 +978,34 @@ class DisabledTests(unittest.TestCase):  # {{{
 
 # XXX single select
 
+    def testOptionValueFromText(self):
+        # https://html.spec.whatwg.org/multipage/form-elements.html#dom-option-text
+        file = BytesIO(b"""<form action="abc">
+
+<select name="city">
+  <option value="no
+ change">x</option>
+  <option>
+    New
+    York
+  </option>
+  <option>San <!-- comment -->  Jose</option>
+  <option>&nbsp;Bronx</option>
+</select>
+
+</form>
+""")
+        form = parse_file(file, "http://localhost/", backwards_compat=False)[0]
+        control = form.find_control("city")
+        self.assertEqual(
+            [ii.name for ii in control.items],
+            [u"no\n change", u"New York", u"San Jose", u"\xa0Bronx"])
+        self.assertEqual(
+            [[label.text for label in ii.get_labels()] for ii in control.items],
+            [["x"], ["New York"], ["San Jose"], ["Bronx"]])
+        form["city"] = ["New York"]
+        self.assertEqual(form.click_pairs(), [("city", "New York")])
+
     def testDisabledSelect(self):
         for compat in [False, True]:
             self._testDisabledSelect(compat)
