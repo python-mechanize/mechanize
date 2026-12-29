@@ -103,7 +103,8 @@ def form_method(value):
 def form_enctype(value):
     """Return the encoding for the value of an enctype or formenctype
     attribute."""
-    return value if value and value.lower() in (
+    value = (value or '').lower()
+    return value if value in (
         'application/x-www-form-urlencoded', 'multipart/form-data',
         'text/plain') else 'application/x-www-form-urlencoded'
 
@@ -2334,8 +2335,8 @@ class HTMLForm:
         its current, un-clicked, state.
 
         IndexError is raised if any of name, type, id or nr is specified but no
-        matching control is found.  ValueError is raised if the HTMLForm uses
-        POST and has an enctype attribute that is not supported.
+        matching control is found.  ValueError is raised if the method is dialog,
+        or if it is POST and the enctype is not supported (text/plain).
 
         You can optionally specify a coordinate to click at, which only makes a
         difference if you clicked on an image.

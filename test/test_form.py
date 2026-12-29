@@ -3506,6 +3506,24 @@ class MoreFormTests(unittest.TestCase):  # {{{
             self.assertEqual(
                 submit(attrs, 'formenctype="%s"' % value), urlencoded)
 
+    def test_method_and_enctype_attributes(self):
+        urlencoded = "application/x-www-form-urlencoded"
+
+        def parse(form_attrs):
+            html = '<form %s><input name="q"></form>' % form_attrs
+            return parse_file(
+                BytesIO(html.encode('ascii')), "http://example.com/")[0]
+
+        form = parse('method="foo" enctype="bar"')
+        self.assertEqual((form.method, form.enctype), ("GET", urlencoded))
+        self.assertEqual(form.attrs["method"], "foo")
+        self.assertEqual(form.attrs["enctype"], "bar")
+        form = parse('enctype="Multipart/Form-Data"')
+        self.assertEqual(form.enctype, "multipart/form-data")
+        # these are valid, but not supported
+        for attrs in ['method="dialog"', 'method="post" enctype="text/plain"']:
+            self.assertRaises(ValueError, parse(attrs).click_request_data)
+
     def test_file_names_are_sent_without_multipart(self):
         for method in ("GET", "POST"):
             html = ('<form method="%s"><input type="file" name="f">'
