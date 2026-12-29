@@ -4,7 +4,7 @@ import re
 from collections import defaultdict
 
 from ._form_controls import (HTMLForm, Label, compress_whitespace,
-                             normalize_line_endings)
+                             form_enctype, form_method, normalize_line_endings)
 from ._request import Request
 from ._rfc3986 import clean_url, normalize_separators, urlsplit
 from ._rfc3986 import urljoin as rfc3986_urljoin
@@ -233,9 +233,8 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
     for form_elem in form_elems:
         name = form_elem.get('name') or None
         action = form_elem.get('action') or None
-        method = form_elem.get('method') or 'GET'
-        enctype = form_elem.get(
-            'enctype') or "application/x-www-form-urlencoded"
+        method = form_method(form_elem.get('method'))
+        enctype = form_enctype(form_elem.get('enctype'))
         if action:
             action = urljoin(base_url, normalize_separators(action, base_url))
         else:
