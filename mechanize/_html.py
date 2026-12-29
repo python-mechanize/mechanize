@@ -86,6 +86,16 @@ def compress_whitespace(text):
     return re.sub(r'\s+', ' ', text or '').strip()
 
 
+def is_text_encoding(name):
+    """Return True if name is a codec that can be used to encode text."""
+    try:
+        # the undefined codec is a text encoding that always fails
+        u''.encode(name)
+        return getattr(codecs.lookup(name), '_is_text_encoding', True)
+    except (LookupError, ValueError):
+        return False
+
+
 def get_encoding_from_response(response, verify=True):
     # HTTPEquivProcessor may be in use, so both HTTP and HTTP-EQUIV
     # headers may be in the response.  HTTP-EQUIV headers come last,
@@ -99,11 +109,8 @@ def get_encoding_from_response(response, verify=True):
                     if k.lower() == "charset" and v is not None:
                         if not verify:
                             return v
-                        try:
-                            codecs.lookup(v)
+                        if is_text_encoding(v):
                             return v
-                        except LookupError:
-                            continue
 
 
 class EncodingFinder:
@@ -288,13 +295,14 @@ class Factory:
             response = self._response
             raw = self._response.read() if self._response else b''
             default_encoding = self._encoding_finder._default_encoding
-            transport_encoding = get_encoding_from_response(response, verify=False)
+            transport_encoding = get_encoding_from_response(response)
             declared_encoding = find_declared_encoding(raw)
+            if declared_encoding and not is_text_encoding(declared_encoding):
+                declared_encoding = None
             # like the page itself, forms use the encoding from the HTTP headers
-            # before the declared one, unless it is unknown
+            # before the declared one
             self.form_encoding = (
-                get_encoding_from_response(response) or declared_encoding or
-                transport_encoding or default_encoding)
+                transport_encoding or declared_encoding or default_encoding)
             self._root = self._content_parser(
                 raw,
                 url=response.geturl() if response else None,

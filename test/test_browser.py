@@ -364,6 +364,29 @@ class BrowserTests(TestCase):
             self.assertEqual(
                 b.click().get_full_url(), "http://example.com/s?" + query)
 
+    def test_unusable_encoding(self):
+        # charsets that are unknown or cannot encode text are ignored
+        html = u"""<html><head>%s</head><body>
+<form action="/s"><input name="q" value="\xe9"></form></body></html>"""
+        utf8 = '<meta charset="utf-8">'
+        for charset in ("blah", "base64", "rot13", "hex", "undefined"):
+            declared = '<meta charset="%s">' % charset
+            for header, meta in [
+                ("; charset=" + charset, utf8),
+                ("; charset=" + charset, ""),
+                ("", declared),
+            ]:
+                b = mechanize.Browser()
+                b.set_response(mechanize.make_response(
+                    (html % meta).encode("utf-8"),
+                    [("Content-Type", "text/html" + header)],
+                    "http://example.com/", 200, "OK"))
+                b.select_form(nr=0)
+                self.assertEqual(b.encoding(), "utf-8")
+                self.assertEqual(
+                    b.click().get_full_url(),
+                    "http://example.com/s?q=%C3%A9")
+
     def test_encoding(self):
         import mechanize
         # always take first encoding, since that's the one from the real HTTP
