@@ -2,6 +2,13 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* Pages with a <select> that has a disabled selected option, or that is
+	readonly, can now be read instead of raising an error
+	* The value and label that an <option> takes from its text are now the
+	same as in browsers: all text except scripts, with ASCII whitespace
+	stripped and collapsed. Note that other whitespace, such as &nbsp;, is now
+	part of the value, so an <option>&nbsp;</option> placeholder no longer has
+	an empty value
 	* Iterating over a response that is not seekable, such as one returned by
 	build_opener(), now yields lines instead of raising an error
 	* readlines() on a closed response now returns an empty list instead of
