@@ -207,11 +207,24 @@ def content_parser(data,
     except Exception:
         from html5lib import parse
         kw = {'namespaceHTMLElements': False}
-        if transport_encoding and isinstance(data, bytes):
-            kw['transport_encoding'] = transport_encoding
+        if isinstance(data, bytes):
+            if transport_encoding:
+                kw['transport_encoding'] = transport_encoding
+            # html5lib otherwise assumes windows-1252, but keep that for data
+            # that is not valid in the default encoding
+            if can_decode(data, default_encoding):
+                kw['default_encoding'] = default_encoding
         return parse(data, **kw)
     else:
         return parse(data, transport_encoding=transport_encoding)
+
+
+def can_decode(data, encoding):
+    try:
+        data.decode(encoding)
+    except UnicodeDecodeError:
+        return False
+    return True
 
 
 def get_title(root):
