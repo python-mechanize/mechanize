@@ -2,6 +2,11 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, Refresh values no longer need "url=" before the URL, the
+	time can end with a comma or white space, and a value such as "0;" reloads
+	the page. So some refreshes that used to be ignored are now followed, for
+	example "5; charset=utf-8" goes to the relative URL charset=utf-8. Times
+	such as -1, +1 and 1e1 are no longer accepted
 	* As in browsers, the non-ASCII bytes of URLs in Location and Refresh
 	headers are now percent-encoded as the server sent them, instead of being
 	encoded twice. Non-ASCII host names in those headers are IDNA encoded

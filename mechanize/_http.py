@@ -244,8 +244,9 @@ class HTTPRefererProcessor(BaseHandler):
 
 
 # A time, and optionally a semicolon, a comma or white space before the URL.
-# Browsers ignore everything after the second decimal point of the time. This is
-# not \s, which also matches characters such as a no-break space.
+# Browsers drop the whole fraction of the time, but it is kept here, up to any
+# second decimal point. HTML_SPACES is not \s, which also matches characters such
+# as a no-break space.
 HTML_SPACES = r"[ \t\n\f\r]*"
 REFRESH_RE = re.compile(
     HTML_SPACES + r"(?=[0-9.])([0-9]*(?:\.[0-9]*)?)(?:\.[0-9.]*)?(?:" +
@@ -256,7 +257,9 @@ REFRESH_URL_KEY_RE = re.compile(
 
 
 def parse_refresh_header(refresh):
-    """Return the pause in seconds and the URL, or None if there is no URL.
+    """Return the pause in seconds and the URL.
+
+    The URL is None if it is missing or empty, meaning the same page.
 
     The URL is found the way browsers do it, so "url=" can be missing. See
     https://html.spec.whatwg.org/#shared-declarative-refresh-steps
@@ -280,9 +283,7 @@ def parse_refresh_header(refresh):
         raise ValueError("invalid refresh: %r" % refresh)
     # the time can be only a decimal point, which is 0
     pause, newurl = float(m.group(1).rstrip(".") or 0), m.group(2)
-    if newurl is not None:
-        if not newurl:
-            raise ValueError("no URL in refresh: %r" % refresh)
+    if newurl:
         key = REFRESH_URL_KEY_RE.match(newurl)
         if key is not None:
             newurl = newurl[key.end():]
@@ -290,7 +291,7 @@ def parse_refresh_header(refresh):
             # ends at the next quote, which can be missing
             newurl = newurl[1:].split(newurl[0], 1)[0]
         newurl = _rfc3986.clean_header_url(newurl)
-    return pause, newurl
+    return pause, newurl or None
 
 
 class HTTPRefreshProcessor(BaseHandler):

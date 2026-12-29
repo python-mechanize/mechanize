@@ -1381,6 +1381,12 @@ class HandlerTests(mechanize._testcase.TestCase):
             ("1.5.5;url=/n", 1.5, "/n"),
             ("..5;url=/n", 0, "/n"),
             ("3", 3, None),
+            # nothing after the separator means the same page
+            ("0;", 0, None),
+            ("5 ; ", 5, None),
+            ("0,", 0, None),
+            ("0; url=", 0, None),
+            ("0; url=''", 0, None),
         ]:
             self.assertEqual(
                 parse_refresh_header(value), (pause, url), value)
