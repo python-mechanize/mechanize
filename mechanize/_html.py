@@ -96,6 +96,16 @@ def is_text_encoding(name):
         return False
 
 
+def find_bom_encoding(raw):
+    for bom, encoding in (
+        (codecs.BOM_UTF8, 'utf-8'),
+        (codecs.BOM_UTF16_LE, 'utf-16-le'),
+        (codecs.BOM_UTF16_BE, 'utf-16-be'),
+    ):
+        if raw.startswith(bom):
+            return encoding
+
+
 def get_encoding_from_response(response, verify=True):
     # HTTPEquivProcessor may be in use, so both HTTP and HTTP-EQUIV
     # headers may be in the response.  HTTP-EQUIV headers come last,
@@ -295,12 +305,14 @@ class Factory:
             response = self._response
             raw = self._response.read() if self._response else b''
             default_encoding = self._encoding_finder._default_encoding
-            transport_encoding = get_encoding_from_response(response)
+            # as in browsers, a byte order mark overrides the HTTP headers
+            transport_encoding = (
+                find_bom_encoding(raw) or
+                get_encoding_from_response(response))
             declared_encoding = find_declared_encoding(raw)
             if declared_encoding and not is_text_encoding(declared_encoding):
                 declared_encoding = None
-            # like the page itself, forms use the encoding from the HTTP headers
-            # before the declared one
+            # forms use the same encoding as the page itself is read with
             self.form_encoding = (
                 transport_encoding or declared_encoding or default_encoding)
             self._root = self._content_parser(

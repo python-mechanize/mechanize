@@ -387,6 +387,21 @@ class BrowserTests(TestCase):
                     b.click().get_full_url(),
                     "http://example.com/s?q=%C3%A9")
 
+    def test_byte_order_mark(self):
+        html = u"""\ufeff<html><body>
+<form action="/s"><input name="q" value="\xe9"></form></body></html>"""
+        for page_encoding in ("utf-8", "utf-16-le", "utf-16-be"):
+            b = mechanize.Browser()
+            b.set_response(mechanize.make_response(
+                html.encode(page_encoding),
+                [("Content-Type", "text/html; charset=iso-8859-1")],
+                "http://example.com/", 200, "OK"))
+            b.select_form(nr=0)
+            self.assertEqual(b.form["q"], u"\xe9")
+            # forms are never sent as UTF-16
+            self.assertEqual(
+                b.click().get_full_url(), "http://example.com/s?q=%C3%A9")
+
     def test_encoding(self):
         import mechanize
         # always take first encoding, since that's the one from the real HTTP

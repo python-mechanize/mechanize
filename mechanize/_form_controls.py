@@ -2,6 +2,7 @@
 # vim:fileencoding=utf-8
 from __future__ import absolute_import
 
+import codecs
 import copy
 import random
 import re
@@ -2545,7 +2546,11 @@ class HTMLForm:
 
         def encode_data(x):
             if isinstance(x, unicode_type):
-                x = x.encode(self.form_encoding)
+                encoding = self.form_encoding
+                # as in browsers, forms are never sent as UTF-16
+                if codecs.lookup(encoding).name.startswith('utf-16'):
+                    encoding = 'utf-8'
+                x = x.encode(encoding)
             return x
 
         def encode_query():
