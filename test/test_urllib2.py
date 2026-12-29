@@ -1542,6 +1542,26 @@ class HandlerTests(mechanize._testcase.TestCase):
                 test_html_response(headers=[("refresh", "0; url=" + url)]))
             self.assertEqual(o.args[-1]["Location"], path)
 
+    def test_clean_header_url_with_non_ascii_host(self):
+        from mechanize._rfc3986 import clean_header_url
+
+        def clean(url, encoding="utf-8"):
+            # header values are decoded as ISO-8859-1
+            return clean_header_url(url.encode(encoding).decode("iso-8859-1"))
+
+        for encoding in ("utf-8", "iso-8859-1"):
+            self.assertEqual(
+                clean(u"http://b\xfccher.example/", encoding),
+                "http://xn--bcher-kva.example/")
+        self.assertEqual(clean(u"//\u6f22.example"), "//xn--hex.example")
+        self.assertEqual(
+            clean(u"HTTP:\\\\u:\xe9@b\xfccher.example:81\\\xe9?\xe9"),
+            "HTTP://u:%C3%A9@xn--bcher-kva.example:81/%C3%A9?%C3%A9")
+        # a fullwidth solidus must not end the host name
+        self.assertEqual(
+            clean(u"http://a.example\uff0f.b.example/"),
+            "http://a.example%EF%BC%8F.b.example/")
+
     def test_clean_header_url_with_text_not_read_from_a_response(self):
         from mechanize._rfc3986 import clean_header_url
         self.assertEqual(clean_header_url(u"/\u6f22"), "/%E6%BC%A2")

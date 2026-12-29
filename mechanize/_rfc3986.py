@@ -35,6 +35,10 @@ TAB_OR_NEWLINE_RE = re.compile(r"[\t\n\r]")
 SCHEME_RE = re.compile(r"([a-zA-Z][a-zA-Z0-9+.\-]*):")
 # Browsers read a backslash as a slash only in URLs with these schemes
 SPECIAL_SCHEMES = frozenset(("http", "https", "ws", "wss", "ftp", "file"))
+# What comes before the host name in a URL, and the host name
+HOST_RE = re.compile(
+    r"^(\s*(?:[a-zA-Z][a-zA-Z0-9+.\-]*:)?//(?:[^/?#]*@)?)([^/?#@:]*)")
+IDNA_HOST_RE = re.compile(r"[A-Za-z0-9\-._]+\Z")
 # The slashes after the two that introduce a host name
 EXTRA_SLASHES_RE = re.compile(r"^(\s*(?:[a-zA-Z][a-zA-Z0-9+.\-]*:)?//)/+")
 
@@ -80,17 +84,45 @@ def clean_url(url, encoding='utf-8', base_url=None):
     return ans
 
 
+def idna_host(host):
+    """The ASCII form of a host name read from an HTTP header.
+
+    The name is taken to be UTF-8, or ISO-8859-1 if it is not valid UTF-8. It
+    is returned unchanged if it has no ASCII form.
+    """
+    try:
+        name = host.encode("iso-8859-1").decode("utf-8")
+    except UnicodeDecodeError:
+        name = host
+    try:
+        ascii_name = name.encode("idna").decode("ascii")
+    except UnicodeError:
+        return host
+    # IDNA turns some characters into ones such as "/", which would change
+    # which host the URL is for
+    return ascii_name if IDNA_HOST_RE.match(ascii_name) else host
+
+
+def percent_encode_non_ascii(text):
+    return NON_ASCII_RE.sub(lambda m: "%%%02X" % ord(m.group()), text)
+
+
 def clean_header_url(url):
     """Like clean_url(), for a URL from an HTTP header.
 
-    The bytes that the server sent are percent-encoded, whatever their
-    encoding is. Header values are decoded as ISO-8859-1.
+    A non-ASCII host name is IDNA encoded. Elsewhere, the bytes that the
+    server sent are percent-encoded, whatever their encoding is. Header values
+    are decoded as ISO-8859-1.
     """
     if BEYOND_ISO_8859_1_RE.search(url):
         # it was not read from a response
         return clean_url(url)
-    return clean_url(NON_ASCII_RE.sub(
-        lambda m: "%%%02X" % ord(m.group()), url))
+    url = normalize_separators(url)
+    match = HOST_RE.match(url)
+    if match and NON_ASCII_RE.search(match.group(2)):
+        url = (percent_encode_non_ascii(match.group(1)) +
+               idna_host(match.group(2)) + url[match.end():])
+    return clean_url(percent_encode_non_ascii(url))
 
 
 def is_clean_uri(uri):
