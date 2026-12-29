@@ -27,6 +27,10 @@ else:
             BytesIO.write(self, x)
 
 
+def normalize_line_endings(text):
+    return re.sub(as_unicode(r"(?:(?<!\r)\n)|(?:\r(?!\n))"), u"\r\n", text)
+
+
 def encode_form_value(value, encoding):
     """Encode a form name or value the way browsers do."""
     name = codecs.lookup(encoding).name
@@ -2574,7 +2578,8 @@ class HTMLForm:
 
         def encode_data(x):
             if isinstance(x, unicode_type):
-                x = encode_form_value(x, self.form_encoding)
+                x = encode_form_value(
+                    normalize_line_endings(x), self.form_encoding)
             return x
 
         def encode_query():
