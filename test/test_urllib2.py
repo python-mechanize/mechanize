@@ -1510,9 +1510,20 @@ class HandlerTests(mechanize._testcase.TestCase):
         o = h.parent = MockOpener()
         h.http_error_302(
             Request("http://example.com/dir/a.html"), test_html_response(),
-            302, "Blah", http_message({"location": "..\\b\\c.html?d=\\e"}))
+            302, "Blah",
+            http_message({"location": "..\\b\\c\t.html?d=\\e"}))
         self.assertEqual(o.req.get_full_url(),
                          "http://example.com/b/c.html?d=%5Ce")
+
+    def test_refresh_backslashes_and_line_breaks(self):
+        from mechanize._response import test_html_response
+        h = HTTPRefreshProcessor(max_time=None, honor_time=False)
+        o = h.parent = MockOpener()
+        h.http_response(
+            Request("http://example.com/dir/a.html"),
+            test_html_response(
+                headers=[("refresh", '0; url="..\\b\\c\r\n\t.html"')]))
+        self.assertEqual(o.args[-1]["Location"], "../b/c.html")
 
     def test_refresh_bad_uri(self):
         # bad URIs should be cleaned up before redirection
