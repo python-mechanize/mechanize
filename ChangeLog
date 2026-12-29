@@ -2,6 +2,11 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* Backslashes, extra slashes, tabs and line breaks in the URLs of a page
+	are now read as browsers do it, in links, <base>, form actions, redirects
+	and refreshes. This can change the host that a URL points to: /\host/a is
+	now a URL on host. It also changes Link.url, so a find_link() or
+	follow_link() call that matches the old value has to be updated
 	* As in browsers, a single selection <select> with a size greater than one
 	no longer has its first option selected by default, so nothing is sent for
 	it unless an option is selected. Scripts that relied on the old default now
