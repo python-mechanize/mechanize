@@ -28,7 +28,7 @@ else:
 
 
 def normalize_line_endings(text):
-    return re.sub(as_unicode(r"(?:(?<!\r)\n)|(?:\r(?!\n))"), u"\r\n", text)
+    return re.sub(r"\r\n|\r|\n", "\r\n", text)
 
 
 def encode_form_value(value, encoding):
@@ -110,8 +110,7 @@ def _escape_disposition_value(value):
 
 def _escape_disposition_name(name):
     # unlike filenames, newlines in names are normalized to CRLF first
-    return _escape_disposition_value(
-        re.sub(r'\r\n|\r|\n', '\r\n', '%s' % name))
+    return _escape_disposition_value(normalize_line_endings('%s' % name))
 
 
 # This cut-n-pasted MimeWriter from standard library is here so can add
