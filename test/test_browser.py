@@ -402,6 +402,27 @@ class BrowserTests(TestCase):
             self.assertEqual(
                 b.click().get_full_url(), "http://example.com/s?q=%C3%A9")
 
+    def test_form_value_encoding(self):
+        html = b'''<html><body>
+<form action="/s"><input name="q"></form></body></html>'''
+        for charset, value, query in [
+            # latin-1 and ASCII mean windows-1252, as in browsers
+            ("iso-8859-1", u"\u20ac\u2019", "q=%80%92"),
+            ("us-ascii", u"\xe9", "q=%E9"),
+            ("iso-8859-1", u"\x81\x9d", "q=%81%9D"),
+            # characters that cannot be encoded become character references
+            ("iso-8859-1", u"a\u65e5", "q=a%26%2326085%3B"),
+            ("windows-1251", u"\xe9", "q=%26%23233%3B"),
+        ]:
+            b = mechanize.Browser()
+            b.set_response(mechanize.make_response(
+                html, [("Content-Type", "text/html; charset=" + charset)],
+                "http://example.com/", 200, "OK"))
+            b.select_form(nr=0)
+            b["q"] = value
+            self.assertEqual(
+                b.click().get_full_url(), "http://example.com/s?" + query)
+
     def test_encoding(self):
         import mechanize
         # always take first encoding, since that's the one from the real HTTP

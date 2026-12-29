@@ -25,6 +25,24 @@ else:
             BytesIO.write(self, x)
 
 
+def encode_form_value(value, encoding):
+    """Encode a form name or value the way browsers do."""
+    name = codecs.lookup(encoding).name
+    if name.startswith('utf-16'):
+        # forms are never sent as UTF-16
+        name = 'utf-8'
+    if name not in ('ascii', 'iso8859-1', 'cp1252'):
+        return value.encode(name, 'xmlcharrefreplace')
+    # browsers use windows-1252 for all of these. Unlike Python, their version
+    # of it also maps the five bytes that are otherwise unused to the control
+    # characters with the same numbers.
+    parts = re.split(u'([\x81\x8d\x8f\x90\x9d])', value)
+    return b''.join(
+        part.encode('latin-1') if i % 2 else
+        part.encode('cp1252', 'xmlcharrefreplace')
+        for i, part in enumerate(parts))
+
+
 class Missing:
     pass
 
@@ -2546,11 +2564,7 @@ class HTMLForm:
 
         def encode_data(x):
             if isinstance(x, unicode_type):
-                encoding = self.form_encoding
-                # as in browsers, forms are never sent as UTF-16
-                if codecs.lookup(encoding).name.startswith('utf-16'):
-                    encoding = 'utf-8'
-                x = x.encode(encoding)
+                x = encode_form_value(x, self.form_encoding)
             return x
 
         def encode_query():
