@@ -3,19 +3,16 @@ from __future__ import absolute_import
 import re
 from collections import defaultdict
 
-from ._form_controls import HTMLForm, Label, compress_whitespace
+from ._form_controls import (HTMLForm, Label, compress_whitespace,
+                             normalize_line_endings)
 from ._request import Request
 from ._rfc3986 import clean_url, normalize_separators, urlsplit
 from ._rfc3986 import urljoin as rfc3986_urljoin
-from .polyglot import urljoin, is_string, as_unicode
+from .polyglot import urljoin, is_string
 
 
 class SkipControl(ValueError):
     pass
-
-
-def normalize_line_endings(text):
-    return re.sub(as_unicode(r"(?:(?<!\r)\n)|(?:\r(?!\n))"), u"\r\n", text)
 
 
 # The text inside these elements is not part of the text of a <label> that
