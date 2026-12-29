@@ -3509,6 +3509,14 @@ class MoreFormTests(unittest.TestCase):  # {{{
         # the value itself is not changed
         self.assertEqual(form["b"], "secret\n")
 
+    def test_line_breaks_in_bytes_values_are_not_changed(self):
+        for control in ['<input name="a">', '<textarea name="a"></textarea>']:
+            form, = parse_file(
+                BytesIO('<form method="POST">%s</form>' % control),
+                "http://example.com/")
+            form["a"] = b"x\ny\r"
+            self.assertEqual(form.click_request_data()[1], "a=x%0Ay%0D")
+
     def test_controls_with_empty_name_are_not_sent(self):
         for control in [
                 '<input name="" value="1">',
