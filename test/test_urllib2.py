@@ -26,6 +26,7 @@ from mechanize import HTTPRedirectHandler, \
     HTTPErrorProcessor, HTTPHandler
 from mechanize import OpenerDirector, build_opener, Request
 from mechanize._urllib2_fork import AbstractHTTPHandler, normalize_url, AbstractBasicAuthHandler
+from mechanize._http import parse_refresh_header
 from mechanize._util import write_file
 
 import mechanize._response
@@ -1350,7 +1351,7 @@ class HandlerTests(mechanize._testcase.TestCase):
             ('0; url="http://example.com/foo/"', True),
             ("2", True),
                 # in the past, this failed with UnboundLocalError
-            ('0; "http://example.com/foo/"', False),
+            ('0; "http://example.com/foo/"', True),
         ]:
             o = h.parent = MockOpener()
             req = Request("http://example.com/")
@@ -1360,6 +1361,30 @@ class HandlerTests(mechanize._testcase.TestCase):
             if valid:
                 self.assertEqual(o.proto, "http")
                 self.assertEqual(o.args, (req, r, "refresh", "OK", headers))
+
+    def test_parse_refresh_header(self):
+        # the URLs are the ones that Chrome opens for these values
+        for value, pause, url in [
+            ("0;url=/n", 0, "/n"),
+            (" 0 ; URL = /n ", 0, "/n"),
+            ("0; /n", 0, "/n"),
+            ("0;/n?a=1", 0, "/n?a=1"),
+            ("0 /n", 0, "/n"),
+            ("0,url=/n", 0, "/n"),
+            ("5, /n", 5, "/n"),
+            ("0; url= '/n'", 0, "/n"),
+            ('0; "/n"', 0, "/n"),
+            ('0; url="/n', 0, "/n"),
+            ("0;url='/n'x", 0, "/n"),
+            ("0;urls", 0, "urls"),
+            (".5;url=/n", 0.5, "/n"),
+            ("3", 3, None),
+        ]:
+            self.assertEqual(
+                parse_refresh_header(value), (pause, url), value)
+        for value in ("", "blah", "x;url=/n", "0x;url=/n", "+0;url=/n",
+                      "-1;url=/n", ";url=/n"):
+            self.assertRaises(ValueError, parse_refresh_header, value)
 
     def test_refresh_honor_time(self):
         class SleepTester:
