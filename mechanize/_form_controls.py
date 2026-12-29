@@ -345,8 +345,9 @@ class Control:
     TypeError, AttributeError (if the value attribute should not be assigned
     to, because the control is disabled, for example) and ValueError.
 
-    If the name or value attributes are None, or the value is an empty list, or
-    if the control is disabled, the control is not successful.
+    If the name is None or empty, the value is None or an empty list, or the
+    control is disabled, the control is not successful. The exception is an
+    image control without a name, which sends x and y when it is clicked.
 
     Public attributes:
 

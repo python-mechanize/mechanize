@@ -2,6 +2,9 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, controls with an empty name are no longer sent, and an
+	image button without a name now sends x and y when it is clicked,
+	including when it is the button that submit() uses by default
 	* Backslashes, extra slashes, tabs and line breaks in the URLs of a page
 	are now read as browsers do it, in links, <base>, form actions, redirects
 	and refreshes. This can change the host that a URL points to: /\host/a is
