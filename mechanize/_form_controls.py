@@ -629,15 +629,15 @@ class FileControl(ScalarControl):
     def _totally_ordered_pairs(self):
         if not self.name or self.disabled:
             return []
-        return [(self._index, self.name, "")]
+        # as browsers do, send the file names when the form is not sent as
+        # multipart/form-data, one for each file
+        filenames = [upload[2] or "" for upload in self._upload_data]
+        return [(self._index, self.name, filename)
+                for filename in filenames or [""]]
 
-    # If enctype is application/x-www-form-urlencoded and there's a FILE
-    # control present, what should be sent?  Strictly, it should be 'name=data'
-    # (see HTML 4.01 spec., section 17.13.2), but code sends "name=" ATM.  What
-    # about multiple file upload?
     def _write_mime_data(self, mw, _name, _value):
         # called by HTMLForm
-        # assert _name == self.name and _value == ''
+        # writes all the files, so is called only once
         # one part per file, all having the control's name (RFC 7578, 4.3)
         uploads = self._upload_data or [
             (BytesIO(), "application/octet-stream", "")]
@@ -2596,7 +2596,7 @@ class HTMLForm:
                 pairs.append((ii, key, val, control_index))
 
         # stable sort by ONLY first item in tuple
-        pairs.sort()
+        pairs.sort(key=lambda pair: pair[0])
 
         return pairs
 
@@ -2634,9 +2634,16 @@ class HTMLForm:
                 mw = MimeWriter(data, http_hdrs)
                 mw.startmultipartbody(
                     "form-data", add_to_http_hdrs=True, prefix=0)
+                written_files = set()
                 for ii, k, v, control_index in self._pairs_and_controls():
-                    self.controls[control_index]._write_mime_data(
-                            mw, encode_data(k), encode_data(v))
+                    control = self.controls[control_index]
+                    if isinstance(control, FileControl):
+                        # there is a pair for each of its files
+                        if control_index in written_files:
+                            continue
+                        written_files.add(control_index)
+                    control._write_mime_data(
+                        mw, encode_data(k), encode_data(v))
                 mw.lastpart()
                 return uri, data.getvalue(), http_hdrs
             else:

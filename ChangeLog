@@ -2,6 +2,9 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, the names of the files added with add_file() are now
+	sent when a form is not sent as multipart/form-data, one for each file.
+	They are also in the pairs returned by click_pairs()
 	* As in browsers, line breaks in form names and values are now sent as
 	CRLF, including those in values set by a script, and are dropped from the
 	values of text, password and other single line fields. This changes what

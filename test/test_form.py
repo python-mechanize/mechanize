@@ -3506,6 +3506,29 @@ class MoreFormTests(unittest.TestCase):  # {{{
             self.assertEqual(
                 submit(attrs, 'formenctype="%s"' % value), urlencoded)
 
+    def test_file_names_are_sent_without_multipart(self):
+        for method in ("GET", "POST"):
+            html = ('<form method="%s"><input type="file" name="f">'
+                    '<input name="q" value="1"></form>' % method)
+            form, = parse_file(
+                BytesIO(html.encode('ascii')), "http://example.com/")
+
+            def check(query, pairs):
+                url, data, _ = form.click_request_data()
+                if method == "GET":
+                    self.assertEqual(url, "http://example.com/?" + query)
+                else:
+                    self.assertEqual(data, query)
+                self.assertEqual(form.click_pairs(), pairs + [("q", "1")])
+
+            check("f=&q=1", [("f", "")])
+            # in the order they were added, not sorted by name
+            form.add_file(BytesIO(b"data"), filename="b c.txt")
+            form.add_file(BytesIO(b"data"), filename="a.txt")
+            form.add_file(BytesIO(b"data"))
+            check("f=b+c.txt&f=a.txt&f=&q=1",
+                  [("f", "b c.txt"), ("f", "a.txt"), ("f", "")])
+
     def test_line_breaks_are_sent_as_crlf(self):
         html = """<form method="%s" enctype="%s">
             <input type="hidden" name="h&#10;" value="a&#10;b&#13;c&#13;&#10;d">
