@@ -1273,6 +1273,12 @@ class DisabledTests(unittest.TestCase):  # {{{
         for size in ('', 'size="1"', 'size="01"', 'size="0"', 'size="-2"',
                      'size="x"', 'size=""', 'size'):
             self.assert_pairs(html % (size, '</select>'), [('s', '1')])
+        # select_default selects the first enabled option of a list box
+        form = parse_file(BytesIO(
+            b'<form><select name="s" size="3"><option disabled>1'
+            b'<option>2<option>3</select></form>'),
+            'http://example.com/', select_default=True)[0]
+        self.assertEqual(form.click_pairs(), [('s', '2')])
 
     def test_default_click_skips_disabled(self):
         disabled = '''<fieldset disabled>
