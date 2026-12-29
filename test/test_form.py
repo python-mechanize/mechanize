@@ -634,6 +634,39 @@ Rhubarb.</button>
         moo = form.find_control("nnn")
         self.assertEqual([ii.name for ii in moo.items if ii.selected], ["2"])
 
+    def testSingleSelectFixupDisabled(self):
+        # Only the last selected item stays selected, also if an earlier one or
+        # the whole control is disabled.
+        file = BytesIO("""<form action="./bad.html">
+
+<select name="country">
+  <option value="" disabled selected>Please choose</option>
+  <option>Chile</option>
+  <option selected>India</option>
+</select>
+
+<select name="off" disabled>
+  <option selected>1</option>
+  <option selected>2</option>
+</select>
+
+<fieldset disabled>
+<select name="fieldset">
+  <option selected>1</option>
+  <option selected>2</option>
+</select>
+</fieldset>
+
+</form>
+""")
+        form = parse_file(file, "http://localhost/", backwards_compat=False)[0]
+        for name, selected in [
+                ("country", "India"), ("off", "2"), ("fieldset", "2")]:
+            control = form.find_control(name)
+            self.assertEqual(
+                [ii.name for ii in control.items if ii.selected], [selected])
+        self.assertEqual(form.click_pairs(), [("country", "India")])
+
     def testSelectDefault(self):
         file = BytesIO("""<form action="abc" name="myform">
 
