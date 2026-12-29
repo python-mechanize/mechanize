@@ -1378,12 +1378,14 @@ class HandlerTests(mechanize._testcase.TestCase):
             ("0;url='/n'x", 0, "/n"),
             ("0;urls", 0, "urls"),
             (".5;url=/n", 0.5, "/n"),
+            ("1.5.5;url=/n", 1.5, "/n"),
+            ("..5;url=/n", 0, "/n"),
             ("3", 3, None),
         ]:
             self.assertEqual(
                 parse_refresh_header(value), (pause, url), value)
         for value in ("", "blah", "x;url=/n", "0x;url=/n", "+0;url=/n",
-                      "-1;url=/n", ";url=/n"):
+                      "-1;url=/n", ";url=/n", u"0\xa0/n"):
             self.assertRaises(ValueError, parse_refresh_header, value)
 
     def test_refresh_honor_time(self):
