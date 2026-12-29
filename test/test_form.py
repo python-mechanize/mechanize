@@ -3463,6 +3463,49 @@ class MoreFormTests(unittest.TestCase):  # {{{
             self.assertEqual(bar.value, [])
             self.assertEqual(form.click_pairs(), [])
 
+    def test_unusual_method_and_enctype(self):
+        urlencoded = "application/x-www-form-urlencoded"
+        multipart = "multipart/form-data"
+
+        def submit(form_attrs, button_attrs=''):
+            html = ('<form %s><input name="q" value="1">'
+                    '<button %s>x</button></form>' % (form_attrs, button_attrs))
+            form, = parse_file(
+                BytesIO(html.encode('ascii')), "http://example.com/")
+            url, data, headers = form.click_request_data()
+            if data is None:
+                self.assertEqual(url, "http://example.com/?q=1")
+                self.assertEqual(headers, [])
+                return "GET"
+            return dict(headers).popitem()[1].partition(";")[0]
+
+        # the enctype doesn't matter for GET, and case doesn't matter at all
+        for enctype in [multipart, "text/plain", "foo", urlencoded.upper()]:
+            self.assertEqual(submit('enctype="%s"' % enctype), "GET")
+        for method, enctype, expected in [
+                ("POST", multipart.upper(), multipart),
+                ("Post", urlencoded.upper(), urlencoded),
+                # unknown values stand for the default
+                ("post", "foo", urlencoded),
+                ("post", urlencoded + "; charset=utf-8", urlencoded),
+                ("foo", multipart, "GET"),
+                ("PUT", urlencoded, "GET"),
+        ]:
+            self.assertEqual(
+                submit('method="%s" enctype="%s"' % (method, enctype)),
+                expected)
+            self.assertEqual(
+                submit('', 'formmethod="%s" formenctype="%s"' % (
+                    method, enctype)), expected)
+        # also when they are in the button, and the form has valid ones
+        attrs = 'method="post" enctype="%s"' % multipart
+        self.assertEqual(submit(attrs), multipart)
+        for value in ["get", "foo", ""]:
+            self.assertEqual(submit(attrs, 'formmethod="%s"' % value), "GET")
+        for value in ["foo", ""]:
+            self.assertEqual(
+                submit(attrs, 'formenctype="%s"' % value), urlencoded)
+
     def test_line_breaks_are_sent_as_crlf(self):
         html = """<form method="%s" enctype="%s">
             <input type="hidden" name="h&#10;" value="a&#10;b&#13;c&#13;&#10;d">

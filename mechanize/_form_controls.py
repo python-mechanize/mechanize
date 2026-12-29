@@ -94,6 +94,20 @@ def isstringlike(x):
         return False
 
 
+def form_method(value):
+    """Return the method for the value of a method or formmethod attribute."""
+    return value if value and value.lower() in (
+        'get', 'post', 'dialog') else 'GET'
+
+
+def form_enctype(value):
+    """Return the encoding for the value of an enctype or formenctype
+    attribute."""
+    return value if value and value.lower() in (
+        'application/x-www-form-urlencoded', 'multipart/form-data',
+        'text/plain') else 'application/x-www-form-urlencoded'
+
+
 def choose_boundary():
     """Return a string usable as a multipart boundary."""
     # follow IE and firefox
@@ -2320,8 +2334,8 @@ class HTMLForm:
         its current, un-clicked, state.
 
         IndexError is raised if any of name, type, id or nr is specified but no
-        matching control is found.  ValueError is raised if the HTMLForm has an
-        enctype attribute that is not recognised.
+        matching control is found.  ValueError is raised if the HTMLForm uses
+        POST and has an enctype attribute that is not supported.
 
         You can optionally specify a coordinate to click at, which only makes a
         difference if you clicked on an image.
@@ -2547,8 +2561,8 @@ class HTMLForm:
             originals = self.method, self.action, self.enctype
             try:
                 if isinstance(control, ScalarControl):
-                    self.method = control.attrs.get(
-                        'formmethod') or self.method
+                    if 'formmethod' in control.attrs:
+                        self.method = form_method(control.attrs['formmethod'])
                     formaction = control.attrs.get('formaction')
                     if formaction:
                         base_url = getattr(self, 'base_url', None)
@@ -2556,8 +2570,9 @@ class HTMLForm:
                         if base_url:
                             formaction = urljoin(base_url, formaction)
                         self.action = formaction
-                    self.enctype = control.attrs.get(
-                        'formenctype') or self.enctype
+                    if 'formenctype' in control.attrs:
+                        self.enctype = form_enctype(
+                            control.attrs['formenctype'])
                 return control._click(self, coord, return_type, request_class)
             finally:
                 self.method, self.action, self.enctype = originals
@@ -2603,19 +2618,17 @@ class HTMLForm:
             return urlencode(p)
 
         if method == "GET":
-            if self.enctype != "application/x-www-form-urlencoded":
-                raise ValueError("unknown GET form encoding type '%s'" %
-                                 self.enctype)
+            # the enctype is only used for POST
             parts = rest + (encode_query(), None)
             uri = self._urlunparse(parts)
             return uri, None, []
         elif method == "POST":
             parts = rest + (query, None)
             uri = self._urlunparse(parts)
-            if self.enctype == "application/x-www-form-urlencoded":
-                return (uri, encode_query(),
-                        [("Content-Type", self.enctype)])
-            elif self.enctype == "multipart/form-data":
+            enctype = self.enctype.lower()
+            if enctype == "application/x-www-form-urlencoded":
+                return (uri, encode_query(), [("Content-Type", enctype)])
+            elif enctype == "multipart/form-data":
                 data = StringIO()
                 http_hdrs = []
                 mw = MimeWriter(data, http_hdrs)
