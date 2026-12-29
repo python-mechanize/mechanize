@@ -29,6 +29,7 @@ from .polyglot import quote
 BAD_URI_CHARS_RE = re.compile(r"[^A-Za-z0-9\-_.~!*'();:@&=+$,/?%#[\]]")
 
 
+NON_ASCII_BYTE_RE = re.compile(b"[\x80-\xff]")
 TAB_OR_NEWLINE_RE = re.compile(r"[\t\n\r]")
 SCHEME_RE = re.compile(r"([a-zA-Z][a-zA-Z0-9+.\-]*):")
 # Browsers read a backslash as a slash only in URLs with these schemes
@@ -76,6 +77,22 @@ def clean_url(url, encoding='utf-8', base_url=None):
     if is_unicode and isinstance(ans, bytes):
         ans = ans.decode(encoding)
     return ans
+
+
+def clean_header_url(url):
+    """Like clean_url(), for a URL from an HTTP header.
+
+    The bytes that the server sent are percent-encoded, whatever their
+    encoding is. Header values are decoded as ISO-8859-1.
+    """
+    try:
+        raw = url if isinstance(url, bytes) else url.encode('iso-8859-1')
+    except UnicodeEncodeError:
+        # it was not read from a response
+        return clean_url(url)
+    raw = NON_ASCII_BYTE_RE.sub(
+        lambda m: ('%%%02X' % ord(m.group())).encode('ascii'), raw)
+    return clean_url(raw if isinstance(url, bytes) else raw.decode('ascii'))
 
 
 def is_clean_uri(uri):
