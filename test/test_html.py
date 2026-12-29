@@ -187,6 +187,10 @@ class BaseURLTests(TestCase):
         ('\\a.html', 'https://example.test/a.html'),
         ('\\\\x.test\\a.html', 'https://x.test/a.html'),
         ('https:\\\\x.test\\a.html', 'https://x.test/a.html'),
+        # extra slashes before the host name are ignored
+        ('///x.test/a.html', 'https://x.test/a.html'),
+        ('\\\\\\x.test\\a.html', 'https://x.test/a.html'),
+        ('https:////x.test/a.html', 'https://x.test/a.html'),
         # but not in the query
         ('a\\b?c=\\d', 'https://example.test/docs/a/b?c=%5Cd'),
         ('a%5Cb', 'https://example.test/docs/a%5Cb'),
@@ -225,6 +229,10 @@ class BaseURLTests(TestCase):
         self.assertEqual(self.link_urls(br), [
             self.document_url + '#a%5Cb',
             "javascript:f('a%5Cb')", 'mailto:a%5Cb@example.test'])
+
+    def test_extra_slashes_are_kept_in_file_urls(self):
+        br = self.browser('<base href="file:///d/"><a href="\\\\\\e\\f">x</a>')
+        self.assertEqual(self.link_urls(br), ['file:///e/f'])
 
     def test_backslashes_are_kept_with_a_base_of_another_scheme(self):
         br = self.browser('<base href="foo://x.test/d/"><a href="a\\b">x</a>')

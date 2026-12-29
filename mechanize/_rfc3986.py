@@ -33,22 +33,28 @@ TAB_OR_NEWLINE_RE = re.compile(r"[\t\n\r]")
 SCHEME_RE = re.compile(r"([a-zA-Z][a-zA-Z0-9+.\-]*):")
 # Browsers read a backslash as a slash only in URLs with these schemes
 SPECIAL_SCHEMES = frozenset(("http", "https", "ws", "wss", "ftp", "file"))
+# The slashes after the two that introduce a host name
+EXTRA_SLASHES_RE = re.compile(r"^(\s*(?:[a-zA-Z][a-zA-Z0-9+.\-]*:)?//)/+")
 
 
 def normalize_separators(url, base_url=None):
-    """Read tabs, line breaks and backslashes in a URL the way browsers do.
+    """Read tabs, line breaks and slashes in a URL the way browsers do.
 
     Tabs and line breaks are ignored. A backslash is a slash, except in the
-    query and fragment, and in URLs such as mailto: and javascript:. A
+    query and fragment, and in URLs such as mailto: and javascript:. More than
+    two slashes before a host name are read as two, except in file: URLs. A
     relative URL has the scheme of base_url, and is taken to be a web URL if
     base_url is not given. See
     https://url.spec.whatwg.org/#concept-basic-url-parser
     """
     url = TAB_OR_NEWLINE_RE.sub("", url)
     scheme = SCHEME_RE.match(url.lstrip()) or SCHEME_RE.match(base_url or "")
-    if scheme is None or scheme.group(1).lower() in SPECIAL_SCHEMES:
+    scheme = "http" if scheme is None else scheme.group(1).lower()
+    if scheme in SPECIAL_SCHEMES:
         end = re.search(r"[?#]|$", url).start()
         url = url[:end].replace("\\", "/") + url[end:]
+        if scheme != "file":
+            url = EXTRA_SLASHES_RE.sub(r"\1", url)
     return url
 
 
