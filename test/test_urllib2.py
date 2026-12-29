@@ -1542,6 +1542,10 @@ class HandlerTests(mechanize._testcase.TestCase):
                 test_html_response(headers=[("refresh", "0; url=" + url)]))
             self.assertEqual(o.args[-1]["Location"], path)
 
+    def test_clean_header_url_with_text_not_read_from_a_response(self):
+        from mechanize._rfc3986 import clean_header_url
+        self.assertEqual(clean_header_url(u"/\u6f22"), "/%E6%BC%A2")
+
     def test_refresh_backslashes_and_line_breaks(self):
         from mechanize._response import test_html_response
         h = HTTPRefreshProcessor(max_time=None, honor_time=False)
