@@ -1515,6 +1515,33 @@ class HandlerTests(mechanize._testcase.TestCase):
         self.assertEqual(o.req.get_full_url(),
                          "http://example.com/b/c.html?d=%5Ce")
 
+    def test_redirect_and_refresh_with_non_ascii_bytes(self):
+        # as in browsers, the bytes that the server sent are percent-encoded
+        from mechanize._response import test_html_response
+        for sent, path in (
+                (u"/caf\xe9?q=\u6f22#\xfc".encode("utf-8"),
+                 "/caf%C3%A9?q=%E6%BC%A2#%C3%BC"),
+                (u"/voil\xe0".encode("utf-8"), "/voil%C3%A0"),
+                (b"/caf\xe9", "/caf%E9"),
+        ):
+            # header values are decoded as ISO-8859-1
+            url = sent.decode("iso-8859-1")
+
+            h = HTTPRedirectHandler()
+            o = h.parent = MockOpener()
+            h.http_error_302(
+                Request("http://example.com/"), test_html_response(),
+                302, "Blah", http_message({"location": url}))
+            self.assertEqual(
+                o.req.get_full_url(), "http://example.com" + path)
+
+            h = HTTPRefreshProcessor(max_time=None, honor_time=False)
+            o = h.parent = MockOpener()
+            h.http_response(
+                Request("http://example.com/"),
+                test_html_response(headers=[("refresh", "0; url=" + url)]))
+            self.assertEqual(o.args[-1]["Location"], path)
+
     def test_refresh_backslashes_and_line_breaks(self):
         from mechanize._response import test_html_response
         h = HTTPRefreshProcessor(max_time=None, honor_time=False)
