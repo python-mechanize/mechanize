@@ -3463,6 +3463,37 @@ class MoreFormTests(unittest.TestCase):  # {{{
             self.assertEqual(bar.value, [])
             self.assertEqual(form.click_pairs(), [])
 
+    def test_line_breaks_are_sent_as_crlf(self):
+        html = """<form method="%s" enctype="%s">
+            <input type="hidden" name="h&#10;" value="a&#10;b&#13;c&#13;&#10;d">
+            <input type="checkbox" name="c" value="a&#10;b" checked>
+            <select name="s"><option value="a&#10;b" selected>x</select>
+            <textarea name="t"></textarea>
+            <button name="b" value="a&#10;b">x</button></form>"""
+        urlencoded = "application/x-www-form-urlencoded"
+        value = "a%0D%0Ab"
+        expected = "h%0D%0A=" + value + "%0D%0Ac%0D%0Ad" + "".join(
+            "&%s=%s" % (name, value) for name in "cstb")
+        for method in ["GET", "POST"]:
+            form, = parse_file(
+                BytesIO(html % (method, urlencoded)), "http://example.com/")
+            form["t"] = "a\nb"
+            url, data, headers = form.click_request_data()
+            self.assertEqual(
+                url.partition("?")[2] if method == "GET" else data, expected)
+            # the value itself is not changed
+            self.assertEqual(form["t"], "a\nb")
+        form, = parse_file(
+            BytesIO(html % ("POST", "multipart/form-data")),
+            "http://example.com/")
+        form["t"] = "a\nb"
+        data = form.click_request_data()[1]
+        self.assertIn(
+            b'name="h%0D%0A"\r\n\r\na\r\nb\r\nc\r\nd\r\n--', data)
+        for name in [b"c", b"s", b"t", b"b"]:
+            self.assertIn(
+                b'name="' + name + b'"\r\n\r\na\r\nb\r\n--', data)
+
     def test_controls_with_empty_name_are_not_sent(self):
         for control in [
                 '<input name="" value="1">',
