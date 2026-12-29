@@ -2,6 +2,18 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* Forms are now sent in the encoding from the HTTP headers, rather than
+	the one declared in the page, like the page itself is read. HTTP-EQUIV
+	headers added by HTTPEquivProcessor, which Browser uses by default, count
+	as HTTP headers
+	* A byte order mark now overrides the charset from the HTTP headers
+	* Forms are now encoded as browsers do it: windows-1252 for latin-1 and
+	ASCII, UTF-8 for UTF-16, and character references for characters that the
+	encoding does not have, instead of raising UnicodeEncodeError
+	* Unknown charsets and ones that cannot encode text, such as base64, are now
+	ignored instead of raising an error
+	* Non-ASCII names in multipart forms that are not UTF-8 no longer raise
+	UnicodeDecodeError
 	* Pages with a <select> that has a disabled selected option, or that is
 	readonly, can now be read instead of raising an error
 	* The value and label that an <option> takes from its text are now the
