@@ -104,7 +104,7 @@ def resolve_base_url(root, document_url):
     href = None if root is None else _find_base_href(root)
     if href is None:
         return document_url
-    href = clean_url(href)
+    href = clean_url(href, base_url=document_url)
     if document_url is None:
         return href
     if _is_opaque(document_url) and urlsplit(href)[0] is None:
@@ -240,7 +240,7 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
         enctype = form_elem.get(
             'enctype') or "application/x-www-form-urlencoded"
         if action:
-            action = urljoin(base_url, normalize_separators(action))
+            action = urljoin(base_url, normalize_separators(action, base_url))
         else:
             # A missing or empty action submits to the document URL, not to
             # the base URL

@@ -226,6 +226,10 @@ class BaseURLTests(TestCase):
             self.document_url + '#a%5Cb',
             "javascript:f('a%5Cb')", 'mailto:a%5Cb@example.test'])
 
+    def test_backslashes_are_kept_with_a_base_of_another_scheme(self):
+        br = self.browser('<base href="foo://x.test/d/"><a href="a\\b">x</a>')
+        self.assertEqual(self.link_urls(br), ['foo://x.test/d/a%5Cb'])
+
 
 class EncodingFinderTests(TestCase):
 

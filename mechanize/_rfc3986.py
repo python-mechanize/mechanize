@@ -35,22 +35,24 @@ SCHEME_RE = re.compile(r"([a-zA-Z][a-zA-Z0-9+.\-]*):")
 SPECIAL_SCHEMES = frozenset(("http", "https", "ws", "wss", "ftp", "file"))
 
 
-def normalize_separators(url):
+def normalize_separators(url, base_url=None):
     """Read tabs, line breaks and backslashes in a URL the way browsers do.
 
     Tabs and line breaks are ignored. A backslash is a slash, except in the
-    query and fragment, and in URLs such as mailto: and javascript:. See
+    query and fragment, and in URLs such as mailto: and javascript:. A
+    relative URL has the scheme of base_url, and is taken to be a web URL if
+    base_url is not given. See
     https://url.spec.whatwg.org/#concept-basic-url-parser
     """
     url = TAB_OR_NEWLINE_RE.sub("", url)
-    scheme = SCHEME_RE.match(url.lstrip())
+    scheme = SCHEME_RE.match(url.lstrip()) or SCHEME_RE.match(base_url or "")
     if scheme is None or scheme.group(1).lower() in SPECIAL_SCHEMES:
         end = re.search(r"[?#]|$", url).start()
         url = url[:end].replace("\\", "/") + url[end:]
     return url
 
 
-def clean_url(url, encoding='utf-8'):
+def clean_url(url, encoding='utf-8', base_url=None):
     # percent-encode illegal URI characters
     # Trying to come up with test cases for this gave me a headache, revisit
     # when do switch to unicode.
@@ -61,7 +63,7 @@ def clean_url(url, encoding='utf-8'):
     is_unicode = not isinstance(url, bytes)
     if not is_unicode:
         url = url.decode(encoding, "replace")
-    url = normalize_separators(url.strip())
+    url = normalize_separators(url.strip(), base_url)
     # for second param to urllib.quote(), we want URI_CHARS, minus the
     # 'always_safe' characters that urllib.quote() never percent-encodes
     ans = quote(url.encode(encoding), "!*'();:@&=+$,/?%#[]~")

@@ -76,7 +76,7 @@ def iterlinks(root, base_url):
         if attr is not None:
             val = tag.get(attr)
             if val:
-                url = clean_url(val)
+                url = clean_url(val, base_url=base_url)
                 yield Link(base_url, url,
                            compress_whitespace(u''.join(elem_text(tag))), q,
                            tag.items())

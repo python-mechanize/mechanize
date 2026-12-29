@@ -2531,8 +2531,8 @@ class HTMLForm:
                         'formmethod') or self.method
                     formaction = control.attrs.get('formaction')
                     if formaction:
-                        formaction = normalize_separators(formaction)
                         base_url = getattr(self, 'base_url', None)
+                        formaction = normalize_separators(formaction, base_url)
                         if base_url:
                             formaction = urljoin(base_url, formaction)
                         self.action = formaction
