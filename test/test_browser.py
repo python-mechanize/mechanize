@@ -423,6 +423,17 @@ class BrowserTests(TestCase):
             self.assertEqual(
                 b.click().get_full_url(), "http://example.com/s?" + query)
 
+    def test_multipart_name_encoding(self):
+        html = b'''<html><body>
+<form action="/s" method="post" enctype="multipart/form-data">
+<input name="n\xe9" value="v\xe9"></form></body></html>'''
+        b = mechanize.Browser()
+        b.set_response(mechanize.make_response(
+            html, [("Content-Type", "text/html; charset=iso-8859-1")],
+            "http://example.com/", 200, "OK"))
+        b.select_form(nr=0)
+        self.assertIn(b'name="n\xe9"\r\n\r\nv\xe9\r\n', b.click().data)
+
     def test_encoding(self):
         import mechanize
         # always take first encoding, since that's the one from the real HTTP

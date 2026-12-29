@@ -21,7 +21,8 @@ else:
 
         def write(self, x):
             if isinstance(x, str):
-                x = x.encode('utf-8')
+                # restores the bytes of names that are not UTF-8
+                x = x.encode('utf-8', 'surrogateescape')
             BytesIO.write(self, x)
 
 
@@ -408,7 +409,9 @@ class Control:
         mw2 = mw.nextpart()
         mw2.addheader(
             "Content-Disposition", 'form-data; name="%s"' % _escape_disposition_name(
-                as_unicode(name)),
+                # the name is in the encoding of the form, keep its bytes
+                as_unicode(name, errors='strict' if is_py2 else
+                           'surrogateescape')),
             1)
         f = mw2.startbody(prefix=0)
         f.write(value)
