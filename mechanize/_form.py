@@ -27,11 +27,16 @@ _LABEL_TEXT_EXCLUDED_SUBTREES = frozenset((
     'label', 'meter', 'progress', 'script', 'style', 'template', 'noscript'))
 
 
-def label_text(elem):
-    # Return the text of a <label> or <option> element, including text inside
-    # nested inline elements, in document order. Comments are ignored and the
-    # text of embedded controls is excluded. Iterative, so that deeply nested
-    # documents cannot exhaust the recursion limit.
+# As in browsers, the text of an <option> includes that of all its descendants
+# other than scripts. The contents of a <template> are not its descendants.
+_OPTION_TEXT_EXCLUDED_SUBTREES = frozenset(('script', 'template'))
+
+
+def element_text(elem, excluded):
+    # Return the text of elem, including text inside nested elements, in
+    # document order. Comments are ignored, as is the text inside elements
+    # whose tag is in excluded. Iterative, so that deeply nested documents
+    # cannot exhaust the recursion limit.
     ans = []
     if elem.text:
         ans.append(elem.text)
@@ -46,7 +51,7 @@ def label_text(elem):
                 ans.append(tail)
             continue
         if (is_string(child.tag) and
-                child.tag.lower() not in _LABEL_TEXT_EXCLUDED_SUBTREES):
+                child.tag.lower() not in excluded):
             if child.text:
                 ans.append(child.text)
             stack.append((iter(child), child.tail))
@@ -134,7 +139,8 @@ def parse_option(elem, parent_of, label_text_of, attrs_map):
     ctype, name, attrs = parse_control(elem, parent_of, label_text_of)
     og = parent_of(elem, 'optgroup')
     # As in browsers, only ASCII whitespace is stripped and collapsed
-    contents = re.sub(r'[ \t\n\f\r]+', ' ', label_text(elem)).strip(' ')
+    text = element_text(elem, _OPTION_TEXT_EXCLUDED_SUBTREES)
+    contents = re.sub(r'[ \t\n\f\r]+', ' ', text).strip(' ')
     attrs['contents'] = contents
     attrs['value'] = attrs.get('value', contents)
     attrs['label'] = attrs.get('label', contents)
@@ -183,7 +189,7 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
         try:
             return label_texts[label_elem]
         except KeyError:
-            lt = label_text(label_elem)
+            lt = element_text(label_elem, _LABEL_TEXT_EXCLUDED_SUBTREES)
             ans = label_texts[label_elem] = (
                 compress_whitespace(lt) if lt else None)
             return ans

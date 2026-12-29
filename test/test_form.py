@@ -1043,6 +1043,7 @@ class DisabledTests(unittest.TestCase):  # {{{
   </option>
   <option>San <!-- comment -->  Jose</option>
   <option>&nbsp;Bronx</option>
+  <option>a<button>b</button><label>c</label><style>d</style>e<script>f</script></option>
 </select>
 
 </form>
@@ -1051,10 +1052,10 @@ class DisabledTests(unittest.TestCase):  # {{{
         control = form.find_control("city")
         self.assertEqual(
             [ii.name for ii in control.items],
-            [u"no\n change", u"New York", u"San Jose", u"\xa0Bronx"])
+            [u"no\n change", u"New York", u"San Jose", u"\xa0Bronx", u"abcde"])
         self.assertEqual(
             [[label.text for label in ii.get_labels()] for ii in control.items],
-            [["x"], ["New York"], ["San Jose"], ["Bronx"]])
+            [["x"], ["New York"], ["San Jose"], ["Bronx"], ["abcde"]])
         form["city"] = ["New York"]
         self.assertEqual(form.click_pairs(), [("city", "New York")])
 
