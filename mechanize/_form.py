@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from ._form_controls import HTMLForm, Label, compress_whitespace
 from ._request import Request
-from ._rfc3986 import clean_url, urlsplit
+from ._rfc3986 import clean_url, normalize_separators, urlsplit
 from ._rfc3986 import urljoin as rfc3986_urljoin
 from .polyglot import urljoin, is_string, as_unicode
 
@@ -240,7 +240,7 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
         enctype = form_elem.get(
             'enctype') or "application/x-www-form-urlencoded"
         if action:
-            action = urljoin(base_url, action)
+            action = urljoin(base_url, normalize_separators(action))
         else:
             # A missing or empty action submits to the document URL, not to
             # the base URL
