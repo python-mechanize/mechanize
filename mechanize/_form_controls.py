@@ -491,7 +491,7 @@ class ScalarControl(Control):
     def _totally_ordered_pairs(self):
         name = self.name
         value = self.value
-        if name is None or value is None or self.disabled:
+        if not name or value is None or self.disabled:
             return []
         return [(self._index, name, value)]
 
@@ -596,8 +596,7 @@ class FileControl(ScalarControl):
         self._upload_data.append((file_object, content_type, filename))
 
     def _totally_ordered_pairs(self):
-        # XXX should it be successful even if unnamed?
-        if self.name is None or self.disabled:
+        if not self.name or self.disabled:
             return []
         return [(self._index, self.name, "")]
 
@@ -1313,7 +1312,7 @@ class ListControl(Control):
         return [o.name for o in self.items]
 
     def _totally_ordered_pairs(self):
-        if self.disabled or self.name is None:
+        if self.disabled or not self.name:
             return []
         else:
             return [(o._index, self.name, o.name) for o in self.items
@@ -1595,14 +1594,14 @@ class ImageControl(SubmitControl):
         if self.disabled or not clicked:
             return []
         name = self.name
-        if name is None:
-            return []
+        # as in browsers, an image without a name sends just x and y
+        prefix = name + "." if name else ""
         pairs = [
-            (self._index, "%s.x" % name, str(clicked[0])),
-            (self._index + 1, "%s.y" % name, str(clicked[1])),
+            (self._index, prefix + "x", str(clicked[0])),
+            (self._index + 1, prefix + "y", str(clicked[1])),
         ]
         value = self._value
-        if value:
+        if name and value:
             pairs.append((self._index + 2, name, value))
         return pairs
 

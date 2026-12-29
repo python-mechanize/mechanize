@@ -2590,7 +2590,9 @@ class FormTests(unittest.TestCase):  # {{{
 
         self.assertEqual(form.click_pairs(), [
             ("ath_uname", "jbloggs"),
-            ("ath_passwd", "foobar")])
+            ("ath_passwd", "foobar"),
+            ("x", "1"),
+            ("y", "1")])
 
     def testSearchType(self):
         with self._get_test_file("SearchType.html") as fh:
@@ -3460,6 +3462,34 @@ class MoreFormTests(unittest.TestCase):  # {{{
             self.assertEqual([item.name for item in bar.items], ["on"])
             self.assertEqual(bar.value, [])
             self.assertEqual(form.click_pairs(), [])
+
+    def test_controls_with_empty_name_are_not_sent(self):
+        for control in [
+                '<input name="" value="1">',
+                '<input type="hidden" name="" value="1">',
+                '<input type="checkbox" name="" checked>',
+                '<input type="radio" name="" value="1" checked>',
+                '<input type="file" name="">',
+                '<input type="submit" name="" value="1">',
+                '<button name="" value="1">x</button>',
+                '<textarea name="">x</textarea>',
+                '<select name=""><option selected>x</select>',
+        ]:
+            with self.subTest(control=control):
+                form, = parse_file(
+                    BytesIO('<form>%s<input name="q" value="2"></form>'
+                            % control), "http://example.com/")
+                self.assertEqual(form.click_pairs(), [("q", "2")])
+
+    def test_click_image_without_name(self):
+        for attrs in ['', 'name=""', 'value="v"', 'name="" value="v"']:
+            with self.subTest(attrs=attrs):
+                form, = parse_file(
+                    BytesIO('<form><input type="image" %s><input name="q">'
+                            '</form>' % attrs), "http://example.com/")
+                self.assertEqual(form.click_pairs(coord=(3, 4)),
+                                 [("x", "3"), ("y", "4"), ("q", "")])
+                self.assertEqual(form._pairs(), [("q", "")])
 
     def test_action_with_fragment(self):
         for method in ["GET", "POST"]:
