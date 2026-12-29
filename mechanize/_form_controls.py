@@ -11,6 +11,7 @@ from io import BytesIO
 from mimetypes import guess_type
 
 from . import _request
+from ._rfc3986 import normalize_separators
 from .polyglot import (as_unicode, is_py2, iteritems, unicode_type, urlencode,
                        urljoin, urlparse, urlunparse)
 
@@ -2530,6 +2531,7 @@ class HTMLForm:
                         'formmethod') or self.method
                     formaction = control.attrs.get('formaction')
                     if formaction:
+                        formaction = normalize_separators(formaction)
                         base_url = getattr(self, 'base_url', None)
                         if base_url:
                             formaction = urljoin(base_url, formaction)

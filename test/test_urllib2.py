@@ -1503,6 +1503,17 @@ class HandlerTests(mechanize._testcase.TestCase):
             }), )
         self.assertEqual(o.req.get_full_url(), good_to_url)
 
+    def test_redirect_backslashes(self):
+        # as in browsers, a backslash in the path is a slash
+        from mechanize._response import test_html_response
+        h = HTTPRedirectHandler()
+        o = h.parent = MockOpener()
+        h.http_error_302(
+            Request("http://example.com/dir/a.html"), test_html_response(),
+            302, "Blah", http_message({"location": "..\\b\\c.html?d=\\e"}))
+        self.assertEqual(o.req.get_full_url(),
+                         "http://example.com/b/c.html?d=%5Ce")
+
     def test_refresh_bad_uri(self):
         # bad URIs should be cleaned up before redirection
         from mechanize._response import test_html_response

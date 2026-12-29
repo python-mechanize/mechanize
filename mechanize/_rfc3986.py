@@ -29,6 +29,27 @@ from .polyglot import quote
 BAD_URI_CHARS_RE = re.compile(r"[^A-Za-z0-9\-_.~!*'();:@&=+$,/?%#[\]]")
 
 
+TAB_OR_NEWLINE_RE = re.compile(r"[\t\n\r]")
+SCHEME_RE = re.compile(r"([a-zA-Z][a-zA-Z0-9+.\-]*):")
+# Browsers read a backslash as a slash only in URLs with these schemes
+SPECIAL_SCHEMES = frozenset(("http", "https", "ws", "wss", "ftp", "file"))
+
+
+def normalize_separators(url):
+    """Read tabs, line breaks and backslashes in a URL the way browsers do.
+
+    Tabs and line breaks are ignored. A backslash is a slash, except in the
+    query and fragment, and in URLs such as mailto: and javascript:. See
+    https://url.spec.whatwg.org/#concept-basic-url-parser
+    """
+    url = TAB_OR_NEWLINE_RE.sub("", url)
+    scheme = SCHEME_RE.match(url.lstrip())
+    if scheme is None or scheme.group(1).lower() in SPECIAL_SCHEMES:
+        end = re.search(r"[?#]|$", url).start()
+        url = url[:end].replace("\\", "/") + url[end:]
+    return url
+
+
 def clean_url(url, encoding='utf-8'):
     # percent-encode illegal URI characters
     # Trying to come up with test cases for this gave me a headache, revisit
@@ -40,7 +61,7 @@ def clean_url(url, encoding='utf-8'):
     is_unicode = not isinstance(url, bytes)
     if not is_unicode:
         url = url.decode(encoding, "replace")
-    url = url.strip()
+    url = normalize_separators(url.strip())
     # for second param to urllib.quote(), we want URI_CHARS, minus the
     # 'always_safe' characters that urllib.quote() never percent-encodes
     ans = quote(url.encode(encoding), "!*'();:@&=+$,/?%#[]~")

@@ -179,6 +179,53 @@ class BaseURLTests(TestCase):
         self.assertEqual([form.action for form in forms],
                          ['https://x.test/a/s', 'https://x.test/a/'])
 
+    # As in the URL standard: https://url.spec.whatwg.org/#url-parsing
+    urls_with_separators = [
+        # a backslash is a slash
+        ('images\\a.html', 'https://example.test/docs/images/a.html'),
+        ('..\\a.html', 'https://example.test/a.html'),
+        ('\\a.html', 'https://example.test/a.html'),
+        ('\\\\x.test\\a.html', 'https://x.test/a.html'),
+        ('https:\\\\x.test\\a.html', 'https://x.test/a.html'),
+        # but not in the query
+        ('a\\b?c=\\d', 'https://example.test/docs/a/b?c=%5Cd'),
+        ('a%5Cb', 'https://example.test/docs/a%5Cb'),
+        # tabs and line breaks are ignored
+        ('list?a=1&\r\n\tb=2', 'https://example.test/docs/list?a=1&b=2'),
+        ('sub/\na.html', 'https://example.test/docs/sub/a.html'),
+        ('htt\nps://x.test/a.html', 'https://x.test/a.html'),
+    ]
+
+    def test_backslashes_and_line_breaks_in_links(self):
+        for url, expected in self.urls_with_separators:
+            with self.subTest(url=url):
+                br = self.browser('<a href="%s">x</a>' % url)
+                self.assertEqual(br.click_link(nr=0).get_full_url(), expected)
+
+    def test_backslashes_and_line_breaks_in_form_actions(self):
+        for url, expected in self.urls_with_separators:
+            with self.subTest(url=url):
+                br = self.browser(
+                    '<form action="%s" method="post"><input type="submit">'
+                    '<input type="submit" name="b" formaction="%s"></form>'
+                    % (url, url))
+                br.select_form(nr=0)
+                self.assertEqual(br.click(nr=0).get_full_url(), expected)
+                self.assertEqual(br.click(name='b').get_full_url(), expected)
+
+    def test_backslashes_and_line_breaks_in_base(self):
+        br = self.browser('<base href="\\a\n\\"><a href="c.html">c</a>')
+        self.assertEqual(self.link_urls(br), ['https://example.test/a/c.html'])
+
+    def test_backslashes_in_fragments_and_other_schemes_are_kept(self):
+        br = self.browser(
+            '<a href="#a\\b">x</a>'
+            '<a href="javascript:f(\'a\\b\')">x</a>'
+            '<a href="mailto:a\\b@example.test">x</a>')
+        self.assertEqual(self.link_urls(br), [
+            self.document_url + '#a%5Cb',
+            "javascript:f('a%5Cb')", 'mailto:a%5Cb@example.test'])
+
 
 class EncodingFinderTests(TestCase):
 
