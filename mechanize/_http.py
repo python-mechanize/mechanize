@@ -15,6 +15,7 @@ LICENSE included with the distribution).
 from __future__ import absolute_import
 
 import logging
+import re
 import socket
 import time
 from io import BytesIO
@@ -242,40 +243,53 @@ class HTTPRefererProcessor(BaseHandler):
     https_response = http_response
 
 
-def clean_refresh_url(url):
-    # e.g. Firefox 1.5 does (something like) this
-    if ((url.startswith('"') and url.endswith('"')) or
-            (url.startswith("'") and url.endswith("'"))):
-        url = url[1:-1]
-    return _rfc3986.clean_header_url(url)
+# A time, and optionally a semicolon, a comma or white space before the URL.
+# Browsers ignore everything after the second decimal point of the time. This is
+# not \s, which also matches characters such as a no-break space.
+HTML_SPACES = r"[ \t\n\f\r]*"
+REFRESH_RE = re.compile(
+    HTML_SPACES + r"(?=[0-9.])([0-9]*(?:\.[0-9]*)?)(?:\.[0-9.]*)?(?:" +
+    HTML_SPACES + r"$|" +
+    HTML_SPACES + r"[;, \t\n\f\r]" + HTML_SPACES + r"(.*))", re.DOTALL)
+REFRESH_URL_KEY_RE = re.compile(
+    "url" + HTML_SPACES + "=" + HTML_SPACES, re.IGNORECASE)
 
 
 def parse_refresh_header(refresh):
-    """
+    """Return the pause in seconds and the URL, or None if there is no URL.
+
+    The URL is found the way browsers do it, so "url=" can be missing. See
+    https://html.spec.whatwg.org/#shared-declarative-refresh-steps
+
     >>> parse_refresh_header("1; url=http://example.com/")
     (1.0, 'http://example.com/')
     >>> parse_refresh_header("1; url='http://example.com/'")
+    (1.0, 'http://example.com/')
+    >>> parse_refresh_header("1; http://example.com/")
     (1.0, 'http://example.com/')
     >>> parse_refresh_header("1")
     (1.0, None)
     >>> parse_refresh_header("blah")  # doctest: +IGNORE_EXCEPTION_DETAIL
     Traceback (most recent call last):
-    ValueError: invalid literal for float(): blah
+    ValueError: invalid refresh: 'blah'
 
     """
 
-    ii = refresh.find(";")
-    if ii != -1:
-        pause, newurl_spec = float(refresh[:ii]), refresh[ii + 1:]
-        jj = newurl_spec.find("=")
-        key = None
-        if jj != -1:
-            key, newurl = newurl_spec[:jj], newurl_spec[jj + 1:]
-            newurl = clean_refresh_url(newurl)
-        if key is None or key.strip().lower() != "url":
-            raise ValueError()
-    else:
-        pause, newurl = float(refresh), None
+    m = REFRESH_RE.match(refresh)
+    if m is None:
+        raise ValueError("invalid refresh: %r" % refresh)
+    # the time can be only a decimal point, which is 0
+    pause, newurl = float(m.group(1).rstrip(".") or 0), m.group(2)
+    if newurl is not None:
+        if not newurl:
+            raise ValueError("no URL in refresh: %r" % refresh)
+        key = REFRESH_URL_KEY_RE.match(newurl)
+        if key is not None:
+            newurl = newurl[key.end():]
+        if newurl[:1] in ("'", '"'):
+            # ends at the next quote, which can be missing
+            newurl = newurl[1:].split(newurl[0], 1)[0]
+        newurl = _rfc3986.clean_header_url(newurl)
     return pause, newurl
 
 
