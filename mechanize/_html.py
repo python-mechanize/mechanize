@@ -290,7 +290,11 @@ class Factory:
             default_encoding = self._encoding_finder._default_encoding
             transport_encoding = get_encoding_from_response(response, verify=False)
             declared_encoding = find_declared_encoding(raw)
-            self.form_encoding = declared_encoding or transport_encoding or default_encoding
+            # like the page itself, forms use the encoding from the HTTP headers
+            # before the declared one, unless it is unknown
+            self.form_encoding = (
+                get_encoding_from_response(response) or declared_encoding or
+                transport_encoding or default_encoding)
             self._root = self._content_parser(
                 raw,
                 url=response.geturl() if response else None,
