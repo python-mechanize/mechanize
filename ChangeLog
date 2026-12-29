@@ -2,6 +2,10 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, a single selection <select> with a size greater than one
+	no longer has its first option selected by default, so nothing is sent for
+	it unless an option is selected. Scripts that relied on the old default now
+	have to select an option, with form[name] = [...]
 	* Forms are now sent in the encoding from the HTTP headers, rather than
 	the one declared in the page, like the page itself is read. HTTP-EQUIV
 	headers added by HTTPEquivProcessor, which Browser uses by default, count
