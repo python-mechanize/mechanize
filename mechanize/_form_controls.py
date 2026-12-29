@@ -533,6 +533,10 @@ class TextControl(ScalarControl):
 
     """
 
+    # as in browsers, line breaks in the value of a single line field are not
+    # sent
+    _single_line = True
+
     def __init__(self, type, name, attrs, index=None):
         ScalarControl.__init__(self, type, name, attrs, index)
         if self.type == "hidden":
@@ -542,6 +546,15 @@ class TextControl(ScalarControl):
 
     def is_of_kind(self, kind):
         return kind == "text"
+
+    def _totally_ordered_pairs(self):
+        pairs = ScalarControl._totally_ordered_pairs(self)
+        if self._single_line:
+            pairs = [
+                (i, k, v.replace('\r', '').replace('\n', '')
+                 if isinstance(v, unicode_type) else v)
+                for i, k, v in pairs]
+        return pairs
 
 
 # ---------------------------------------------------
@@ -1619,11 +1632,11 @@ class PasswordControl(TextControl):
 
 
 class HiddenControl(TextControl):
-    pass
+    _single_line = False
 
 
 class TextareaControl(TextControl):
-    pass
+    _single_line = False
 
 
 class SubmitButtonControl(SubmitControl):

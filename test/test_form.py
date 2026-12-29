@@ -3494,6 +3494,21 @@ class MoreFormTests(unittest.TestCase):  # {{{
             self.assertIn(
                 b'name="' + name + b'"\r\n\r\na\r\nb\r\n--', data)
 
+    def test_line_breaks_are_dropped_from_single_line_fields(self):
+        html = """<form method="POST">
+            <input name="a" value="x&#13;&#10;y&#10;">
+            <input type="password" name="b">
+            <input type="search" name="c">
+            </form>"""
+        form, = parse_file(BytesIO(html), "http://example.com/")
+        form["b"] = "secret\n"
+        form["c"] = "\r1\n2\r\n"
+        self.assertEqual(
+            form.click_pairs(), [("a", "xy"), ("b", "secret"), ("c", "12")])
+        self.assertEqual(form.click_request_data()[1], "a=xy&b=secret&c=12")
+        # the value itself is not changed
+        self.assertEqual(form["b"], "secret\n")
+
     def test_controls_with_empty_name_are_not_sent(self):
         for control in [
                 '<input name="" value="1">',
