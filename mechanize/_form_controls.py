@@ -858,9 +858,9 @@ class ListControl(Control):
                  called_as_base_class=False,
                  index=None):
         """
-        select_default: for RADIO and multiple-selection SELECT controls, pick
-         the first item as the default if no 'selected' HTML attribute is
-         present
+        select_default: for RADIO, multiple-selection SELECT and list box
+         (SELECT with a size greater than one) controls, pick the first item as
+         the default if no 'selected' HTML attribute is present
 
         """
         if not called_as_base_class:
@@ -1136,19 +1136,15 @@ class ListControl(Control):
         #  W3C HTML 4.01 Specification: says that client behaviour is
         #   undefined in this case.  For RADIO, exactly one must be selected,
         #   though which one is undefined.
-        #  Both Netscape and Microsoft Internet Explorer (IE) choose first
-        #   item for SELECT/single.  However, both IE5 and Mozilla (both 1.0
-        #   and Firebird 0.6) leave all items unselected for RADIO and
-        #   SELECT/multiple.
+        #  Browsers choose the first item for SELECT/single shown as a
+        #   drop-down menu, but leave all items unselected for list boxes
+        #   (SELECT/single with a size greater than one), SELECT/multiple and
+        #   RADIO.
 
-        # Since both Netscape and IE all choose the first item for
-        # SELECT/single, we do the same.  OTOH, both Netscape and IE
-        # leave SELECT/multiple with nothing selected, in violation of RFC 1866
-        # (but not in violation of the W3C HTML 4 standard); the same is true
-        # of RADIO (which *is* in violation of the HTML 4 standard).  We follow
-        # RFC 1866 if the _select_default attribute is set, and Netscape and IE
-        # otherwise.  RFC 1866 and HTML 4 are always violated insofar as you
-        # can deselect all items in a RadioControl.
+        # We do what browsers do, except that for list boxes, SELECT/multiple
+        # and RADIO we follow RFC 1866 if the _select_default attribute is set.
+        # RFC 1866 and HTML 4 are always violated insofar as you can deselect
+        # all items in a RadioControl.
 
         for o in self.items:
             # set items' controls to self, now that we've merged
@@ -1948,10 +1944,10 @@ class HTMLForm:
         :arg attrs: HTML attributes of control
         :arg ignore_unknown: if true, use a dummy Control instance for controls
             of unknown type; otherwise, use a TextControl
-        :arg select_default: for RADIO and multiple-selection SELECT controls,
-            pick the first item as the default if no 'selected' HTML attribute
-            is present (this defaulting happens when the HTMLForm.fixup method
-            is called)
+        :arg select_default: for RADIO, multiple-selection SELECT and list box
+            (SELECT with a size greater than one) controls, pick the first item
+            as the default if no 'selected' HTML attribute is present (this
+            defaulting happens when the HTMLForm.fixup method is called)
         :arg index: index of corresponding element in HTML (see
             MoreFormTests.test_interspersed_controls for motivation)
 
