@@ -1506,6 +1506,13 @@ class SelectControl(ListControl):
             elif contents:
                 o._labels.append(Label(contents))
 
+    def _is_list_box(self):
+        """Return True if more than one option is shown at the same time."""
+        # HTML ignores whitespace and a plus sign before the number, and
+        # whatever comes after it
+        size = re.match(r'[ \t\n\f\r]*\+?0*([0-9]*)', self.attrs.get('size') or '')
+        return size.group(1) not in ('', '1')
+
     def fixup(self):
         ListControl.fixup(self)
         # Firefox doesn't exclude disabled items from those considered here
@@ -1513,7 +1520,9 @@ class SelectControl(ListControl):
         # IE6 doesn't support the disabled attribute on OPTIONs at all.
         found = [o for o in self.items if o.selected]
         if not found:
-            if not self.multiple or self._select_default:
+            # Browsers only select an option by default in a drop-down menu
+            if self._select_default or not (
+                    self.multiple or self._is_list_box()):
                 for o in self.items:
                     if not o.disabled:
                         # Not through o.selected, which can't be changed if
