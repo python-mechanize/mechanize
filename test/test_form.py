@@ -3463,6 +3463,38 @@ class MoreFormTests(unittest.TestCase):  # {{{
             self.assertEqual(bar.value, [])
             self.assertEqual(form.click_pairs(), [])
 
+    def test_unknown_types(self):
+        def parse(control):
+            html = '<form><input name="q" value="1">%s</form>' % control
+            form, = parse_file(
+                BytesIO(html.encode('ascii')), "http://example.com/")
+            return form
+
+        # an <input> can't be a list or a <textarea>, that makes it a text field
+        for type in ["select", "Select", "textarea", "submitbutton", "foo"]:
+            form = parse('<input type="%s" name="b" value="2">' % type)
+            self.assertEqual(form.click_pairs(), [("q", "1"), ("b", "2")])
+            self.assertFalse(form.find_control("b").is_of_kind("clickable"))
+            form["b"] = "3"
+            self.assertEqual(form.click_pairs(), [("q", "1"), ("b", "3")])
+
+        # and a <button> submits the form, unless it is a reset or push button
+        for type in ["foo", "text", "select", " submit ", "SUBMIT", ""]:
+            form = parse('<button>x</button>'
+                         '<button type="%s" name="b" value="2">y</button>' %
+                         type)
+            self.assertEqual(form.find_control("b").type, "submitbutton")
+            # it is only sent when it is clicked
+            self.assertEqual(form.click_pairs(), [("q", "1")])
+            self.assertEqual(
+                form.click_pairs(name="b"), [("q", "1"), ("b", "2")])
+        for type in ["reset", "Button"]:
+            form = parse('<button type="%s" name="b" value="2">y</button>' %
+                         type)
+            self.assertEqual(form.click_pairs(), [("q", "1")])
+            self.assertRaises(
+                ControlNotFoundError, form.click_pairs, name="b")
+
     def test_unusual_method_and_enctype(self):
         urlencoded = "application/x-www-form-urlencoded"
         multipart = "multipart/form-data"
