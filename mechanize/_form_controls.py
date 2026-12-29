@@ -1494,12 +1494,9 @@ class SelectControl(ListControl):
             if not self.multiple or self._select_default:
                 for o in self.items:
                     if not o.disabled:
-                        was_disabled = self.disabled
-                        self.disabled = False
-                        try:
-                            o.selected = True
-                        finally:
-                            self.disabled = was_disabled
+                        # Not through o.selected, which can't be changed if
+                        # this control is disabled or readonly.
+                        o.__dict__["_selected"] = True
                         break
         elif not self.multiple:
             # Ensure only one item selected.  Choose the last one,

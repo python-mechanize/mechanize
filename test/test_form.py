@@ -667,6 +667,25 @@ Rhubarb.</button>
                 [ii.name for ii in control.items if ii.selected], [selected])
         self.assertEqual(form.click_pairs(), [("country", "India")])
 
+    def testSingleSelectFixupReadonly(self):
+        # A readonly control gets the same initial selection as any other
+        file = BytesIO(b"""<form action="./bad.html">
+
+<select name="none" readonly>
+  <option>1</option>
+  <option>2</option>
+</select>
+
+<select name="two" readonly>
+  <option selected>1</option>
+  <option selected>2</option>
+</select>
+
+</form>
+""")
+        form = parse_file(file, "http://localhost/", backwards_compat=False)[0]
+        self.assertEqual(form.click_pairs(), [("none", "1"), ("two", "2")])
+
     def testSelectDefault(self):
         file = BytesIO("""<form action="abc" name="myform">
 
