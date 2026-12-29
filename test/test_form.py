@@ -1260,6 +1260,20 @@ class DisabledTests(unittest.TestCase):  # {{{
             control.disabled = False
             self.assertEqual(br.click_pairs(), [('s', '1')])
 
+    def test_list_box_default(self):
+        # a select that shows more than one option has none selected by default
+        html = '<select name="s" %s><option>1</option><option>2</option>%s'
+        for size in ('size="2"', 'size="10"', 'size=" 4"', 'size="3px"'):
+            br = self.assert_pairs(html % (size, '</select>'), [])
+            br.form['s'] = ['2']
+            self.assertEqual(br.click_pairs(), [('s', '2')])
+            self.assert_pairs(
+                html % (size, '<option selected>3</option></select>'),
+                [('s', '3')])
+        for size in ('', 'size="1"', 'size="01"', 'size="0"', 'size="-2"',
+                     'size="x"', 'size=""', 'size'):
+            self.assert_pairs(html % (size, '</select>'), [('s', '1')])
+
     def test_default_click_skips_disabled(self):
         disabled = '''<fieldset disabled>
             <button name="a" value="1" formaction="/a">A</button></fieldset>
