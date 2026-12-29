@@ -337,6 +337,33 @@ class BrowserTests(TestCase):
 
         # XXX Referer added for redirect
 
+    def test_form_encoding(self):
+        # forms are sent in the encoding the page is read with: the one from
+        # the HTTP header wins over the one that the page declares
+        html = u"""<html><head>%s</head><body>
+<form action="/s"><input name="q" value="\xe9"></form></body></html>"""
+        latin1 = '<meta charset="iso-8859-1">'
+        utf8 = '<meta charset="utf-8">'
+        cyrillic = '<meta charset="windows-1251">'
+        for header, meta, page_encoding, query in [
+            ("; charset=utf-8", "", "utf-8", "q=%C3%A9"),
+            ("; charset=utf-8", latin1, "utf-8", "q=%C3%A9"),
+            ("; charset=utf-8", cyrillic, "utf-8", "q=%C3%A9"),
+            ("; charset=iso-8859-1", utf8, "iso-8859-1", "q=%E9"),
+            # without a usable HTTP header, what the page declares is used
+            ("", latin1, "iso-8859-1", "q=%E9"),
+            ("", utf8, "utf-8", "q=%C3%A9"),
+            ("; charset=blah", utf8, "utf-8", "q=%C3%A9"),
+        ]:
+            b = mechanize.Browser()
+            b.set_response(mechanize.make_response(
+                (html % meta).encode(page_encoding),
+                [("Content-Type", "text/html" + header)],
+                "http://example.com/", 200, "OK"))
+            b.select_form(nr=0)
+            self.assertEqual(
+                b.click().get_full_url(), "http://example.com/s?" + query)
+
     def test_encoding(self):
         import mechanize
         # always take first encoding, since that's the one from the real HTTP
