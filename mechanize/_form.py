@@ -122,12 +122,21 @@ def parse_control(elem, parent_of, label_text_of, default_type='text'):
 
 
 def parse_input(elem, parent_of, label_text_of, attrs_map):
-    return parse_control(elem, parent_of, label_text_of)
+    ctype, name, attrs = parse_control(elem, parent_of, label_text_of)
+    # These are the types of the controls made from other elements. As in
+    # browsers, an <input> with an unknown type is a text field
+    if ctype.lower() in ('select', 'textarea', 'submitbutton', 'resetbutton',
+                         'buttonbutton'):
+        ctype = 'text'
+    return ctype, name, attrs
 
 
 def parse_button(elem, parent_of, label_text_of, attrs_map):
     ctype, name, attrs = parse_control(
         elem, parent_of, label_text_of, default_type='submit')
+    # As in browsers, a <button> with an unknown type is a submit button
+    if ctype.lower() not in ('submit', 'reset', 'button'):
+        ctype = 'submit'
     ctype += 'button'
     return ctype, name, attrs
 
