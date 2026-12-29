@@ -2367,6 +2367,10 @@ class HTMLForm:
         x-www-form-urlencoded.  In particular, it does not return the
         information required for file upload.  If you need file upload and are
         not using mechanize, use click_request_data.
+
+        Line breaks are already dropped from the values of single line fields,
+        but elsewhere they are as set: it is click_request_data that converts
+        them to CRLF.
         """
         return self._click(name, type, id, label, nr, coord, "pairs",
                            self._request_class)

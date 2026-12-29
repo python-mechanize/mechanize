@@ -2,6 +2,11 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, line breaks in form names and values are now sent as
+	CRLF, including those in values set by a script, and are dropped from the
+	values of text, password and other single line fields. This changes what
+	is sent for, say, a password read with its trailing newline. Values given
+	as bytes are sent unchanged
 	* As in browsers, controls with an empty name are no longer sent, and an
 	image button without a name now sends x and y when it is clicked,
 	including when it is the button that submit() uses by default
