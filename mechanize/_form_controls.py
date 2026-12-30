@@ -33,21 +33,55 @@ def normalize_line_endings(text):
     return re.sub(r"\r\n|\r|\n", "\r\n", text)
 
 
+# The codecs on the right are closer to what browsers use for the encodings on
+# the left. Those lack characters that people type, such as most Korean
+# syllables.
+_larger_encodings = {
+    'big5': 'big5hkscs',
+    'gb2312': 'gbk',
+    'shift_jis': 'cp932',
+    'euc_kr': 'cp949',
+    'iso8859-9': 'cp1254',
+    'iso8859-11': 'cp874',
+    'tis-620': 'cp874',
+}
+
+
+def encode_big5(text):
+    """Encode text as Big5 the way browsers do."""
+    ans = []
+    for char in text:
+        encoded = char.encode('big5hkscs', 'xmlcharrefreplace')
+        if char == u'\u20ac':
+            # Python cannot encode the euro sign
+            encoded = b'\xa3\xe1'
+        elif len(encoded) == 2 and encoded < b'\xa1':
+            # browsers can read these additions of HKSCS, but don't send them
+            encoded = char.encode('ascii', 'xmlcharrefreplace')
+        ans.append(encoded)
+    return b''.join(ans)
+
+
 def encode_form_value(value, encoding):
     """Encode a form name or value the way browsers do."""
     name = codecs.lookup(encoding).name
     if name.startswith('utf-16'):
         # forms are never sent as UTF-16
         name = 'utf-8'
-    if name == 'gb2312':
-        # browsers use GBK for this
-        name = 'gbk'
+    name = _larger_encodings.get(name, name)
+    if name == 'cp932':
+        # browsers send these two like the ASCII characters that have their
+        # place in Shift_JIS
+        value = value.replace(u'\xa5', u'\\').replace(u'\u203e', u'~')
+    if name == 'big5hkscs':
+        return encode_big5(value)
+    if name == 'gbk':
+        # Python cannot encode the euro sign in it, browsers can
+        return b'\x80'.join(
+            part.encode(name, 'xmlcharrefreplace')
+            for part in value.split(u'\u20ac'))
     if name not in ('ascii', 'iso8859-1', 'cp1252'):
-        # Python cannot encode the euro sign in these, browsers can
-        euro = {'gbk': b'\x80', 'big5': b'\xa3\xe1'}.get(name)
-        parts = value.split(u'\u20ac') if euro else [value]
-        return (euro or b'').join(
-            part.encode(name, 'xmlcharrefreplace') for part in parts)
+        return value.encode(name, 'xmlcharrefreplace')
     # browsers use windows-1252 for all of these. Unlike Python, their version
     # of it also maps the five bytes that are otherwise unused to the control
     # characters with the same numbers.
