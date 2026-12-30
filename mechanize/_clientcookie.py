@@ -154,7 +154,7 @@ class CookieJar(CJ):
                         continue
                     max_age_set = True
                     # int() refuses very long numbers
-                    v = int(v[:20])
+                    v = int(re.sub(r"^(-?)0+(?=[0-9])", r"\1", v)[:20])
                     # convert RFC 2965 Max-Age to seconds since epoch
                     # XXX Strictly you're supposed to follow RFC 2616
                     #   age-calculation rules.  Remember that zero Max-Age

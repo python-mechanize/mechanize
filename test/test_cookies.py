@@ -529,6 +529,8 @@ class CookieTests(unittest.TestCase):
                 ("Max-Age=60" + past, True),
                 (past[2:] + "; Max-Age=60", True),
                 ("Max-Age=" + "9" * 5000, True),
+                ("Max-Age=" + "0" * 20 + "60", True),
+                ("Max-Age=-" + "0" * 20 + "1", False),
                 ("Max-Age=0", False),
                 ("Max-Age=-1", False),
                 # Expires counts if Max-Age can't be read
