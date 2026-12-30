@@ -5,7 +5,7 @@ import time
 from .polyglot import (
     Cookie as _Cookie, CookieJar as CJ, MozillaCookieJar as MCJ, request_host
     as request_host_lc, DEFAULT_HTTP_PORT, CookiePolicy, DefaultCookiePolicy,
-    FileCookieJar, LoadError, LWPCookieJar, _debug, domain_match,
+    FileCookieJar, LoadError, LWPCookieJar as LWPCJ, _debug, domain_match,
     eff_request_host, escape_path, is_HDN, lwp_cookie_str, reach, request_path,
     request_port, user_domain_match, iteritems)
 
@@ -49,39 +49,8 @@ class Cookie(_Cookie):
         return not (self == other)
 
 
-class CookieJar(CJ):
-
-    def __getstate__(self):
-        ans = self.__dict__.copy()
-        del ans['_cookies_lock']
-        return ans
-
-    def __setstate__(self, val):
-        for k, v in iteritems(val):
-            setattr(self, k, v)
-
-    def cookies_for_request(self, request):
-        """Return a list of cookies to be returned to server.
-
-        The returned list of cookie instances is sorted in the order they
-        should appear in the Cookie: header for return to the server.
-
-        See add_cookie_header.__doc__ for the interface required of the
-        request argument.
-        """
-        with self._cookies_lock:
-            self._policy._now = self._now = int(time.time())
-            cookies = self._cookies_for_request(request)
-
-            # add cookies in order of most specific (i.e. longest) path first
-            def key(x):
-                return len(x.path)
-
-            cookies.sort(key=key, reverse=True)
-            return cookies
-
-    def get_policy(self):
-        return self._policy
+class _AttributeNormalizer:
+    """Reading of cookie attributes, shared by all the cookie jars"""
 
     def _normalized_cookie_tuples(self, attrs_set):
         """Return list of tuples containing normalised cookie information.
@@ -185,11 +154,50 @@ class CookieJar(CJ):
 
         return cookie_tuples
 
+
+class CookieJar(_AttributeNormalizer, CJ):
+
+    def __getstate__(self):
+        ans = self.__dict__.copy()
+        del ans['_cookies_lock']
+        return ans
+
+    def __setstate__(self, val):
+        for k, v in iteritems(val):
+            setattr(self, k, v)
+
+    def cookies_for_request(self, request):
+        """Return a list of cookies to be returned to server.
+
+        The returned list of cookie instances is sorted in the order they
+        should appear in the Cookie: header for return to the server.
+
+        See add_cookie_header.__doc__ for the interface required of the
+        request argument.
+        """
+        with self._cookies_lock:
+            self._policy._now = self._now = int(time.time())
+            cookies = self._cookies_for_request(request)
+
+            # add cookies in order of most specific (i.e. longest) path first
+            def key(x):
+                return len(x.path)
+
+            cookies.sort(key=key, reverse=True)
+            return cookies
+
+    def get_policy(self):
+        return self._policy
+
     def __getitem__(self, i):
         for q, ans in enumerate(self):
             if q == i:
                 return ans
         raise IndexError()
+
+
+class LWPCookieJar(_AttributeNormalizer, LWPCJ):
+    pass
 
 
 try:
@@ -201,7 +209,7 @@ else:
     MCJ.header = NETSCAPE_HEADER_TEXT  # needed for tests
 
 
-class MozillaCookieJar(MCJ):
+class MozillaCookieJar(_AttributeNormalizer, MCJ):
 
     def _really_load(self, f, filename, ignore_discard, ignore_expires):
         now = time.time()

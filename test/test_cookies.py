@@ -512,15 +512,17 @@ class CookieTests(unittest.TestCase):
                 "Max-Age", "Max-Age=", "Max-Age=oops", "Max-Age=3600.5",
                 "Max-Age=+3600", "Max-Age=1_000", "Domain", "Domain=",
                 "Path=dir"):
-            cj = mechanize.CookieJar()
-            interact_netscape(cj, url, "a=1", "b=2; " + attribute, "c=3")
-            self.assertEqual(
-                sorted(cookie.name for cookie in cj), ["a", "b", "c"],
-                attribute)
-            cookie = cj._cookies["example.com"]["/dir"]["b"]
-            self.assertTrue(cookie.discard)
-            self.assertFalse(cookie.domain_specified)
-            self.assertIn("b=2", interact_netscape(cj, url))
+            for jar_class in (mechanize.CookieJar, mechanize.LWPCookieJar,
+                              mechanize.MozillaCookieJar):
+                cj = jar_class()
+                interact_netscape(cj, url, "a=1", "b=2; " + attribute, "c=3")
+                self.assertEqual(
+                    sorted(cookie.name for cookie in cj), ["a", "b", "c"],
+                    attribute)
+                cookie = cj._cookies["example.com"]["/dir"]["b"]
+                self.assertTrue(cookie.discard)
+                self.assertFalse(cookie.domain_specified)
+                self.assertIn("b=2", interact_netscape(cj, url))
 
     def test_max_age(self):
         url = "http://example.com/"
