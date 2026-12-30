@@ -5,6 +5,7 @@
 from __future__ import (absolute_import, division, print_function,
                         unicode_literals)
 
+import codecs
 import re
 import string
 
@@ -163,6 +164,20 @@ class Bytes(bytes):
             raise StopIteration
 
 
+def declared_encoding(val):
+    """Return the encoding named by the value of <meta charset>, or None if it
+    cannot be used"""
+    val = val.strip()
+    try:
+        info = codecs.lookup(val.decode('ascii'))
+    except (LookupError, ValueError):
+        return
+    if not getattr(info, '_is_text_encoding', True):
+        return
+    # as in browsers, a page whose <meta> can be read is not really UTF-16
+    return b'utf-8' if info.name.startswith('utf-16') else val
+
+
 class HTTPEquivParser(object):
     """Mini parser for detecting http-equiv headers from meta tags """
 
@@ -170,6 +185,8 @@ class HTTPEquivParser(object):
         """string - the data to work on """
         self.data = Bytes(data)
         self.headers = []
+        # the value of the first <meta charset>
+        self.charset = None
 
     def __call__(self):
         mb, mbp = self.data.match_bytes, self.data.match_bytes_pat
@@ -213,6 +230,16 @@ class HTTPEquivParser(object):
             ans.append((name, val))
         return ans
 
+    def add_header(self, name, value):
+        # As in browsers, the first declaration of the encoding is the one
+        # that counts, so a later pragma cannot override <meta charset>
+        if name == b'content-type' and self.charset is not None:
+            charset = self.charset
+            value = re.sub(
+                br'''(charset\s*=\s*["']?)[^\s;"']+''',
+                lambda m: m.group(1) + charset, value, flags=re.IGNORECASE)
+        self.headers.append((name, value))
+
     def handle_comment(self):
         """Skip over comments"""
         return self.data.jump_to(b"-->")
@@ -235,13 +262,16 @@ class HTTPEquivParser(object):
                 if val:
                     val = val.lower()
                     if pending_content:
-                        self.headers.append((val, pending_content))
+                        self.add_header(val, pending_content)
                         return True
                     pending_header = val
+            elif name == b'charset':
+                if self.charset is None:
+                    self.charset = declared_encoding(val)
             elif name == b'content':
                 if val:
                     if pending_header:
-                        self.headers.append((pending_header, val))
+                        self.add_header(pending_header, val)
                         return True
                     pending_content = val
         return True
@@ -277,7 +307,18 @@ class HTTPEquivParser(object):
             attr = self.get_attribute()
             while attr is not None:
                 attr = self.get_attribute()
+            if not end_tag and tag_name in (b"script", b"style", b"title"):
+                self.skip_text_of(tag_name)
         return True
+
+    def skip_text_of(self, tag_name):
+        # what looks like markup in here is not
+        data = self.data
+        m = re.compile(b"</" + tag_name, flags=re.IGNORECASE).search(
+            data, data.position)
+        if m is None:
+            raise StopIteration
+        data.position = m.start() - 1
 
     def handle_other(self):
         return self.data.jump_to(b">")

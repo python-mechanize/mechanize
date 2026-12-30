@@ -387,18 +387,28 @@ class BrowserTests(TestCase):
             '<meta charset="blah">' + declared,
             # the first one is used
             declared + '<meta charset="utf-8">',
+            declared + pragma % '"text/html; charset=utf-8"',
+            '<script>"<meta charset=utf-8>"</script>' +
+            pragma % '"text/html; charset=iso-8859-2"',
             '<?xml version="1.0" encoding="utf-8"?>' + declared,
         ]:
-            b = mechanize.Browser()
-            b.set_response(mechanize.make_response(
-                (meta + '<form action="/s"><input name="q"></form>').encode(
-                    "ascii"),
-                [("Content-Type", "text/html")],
-                "http://example.com/", 200, "OK"))
-            b.select_form(nr=0)
-            b["q"] = u"\u0159"
-            self.assertEqual(
-                b.click().get_full_url(), "http://example.com/s?q=%F8", meta)
+            # open() also turns http-equiv into headers
+            for equiv in (False, True):
+                response = mechanize.make_response(
+                    (meta + '<form action="/s"><input name="q"></form>'
+                     ).encode("ascii"),
+                    [("Content-Type", "text/html")],
+                    "http://example.com/", 200, "OK")
+                if equiv:
+                    response = mechanize.HTTPEquivProcessor().http_response(
+                        None, response)
+                b = mechanize.Browser()
+                b.set_response(response)
+                b.select_form(nr=0)
+                b["q"] = u"\u0159"
+                self.assertEqual(
+                    b.click().get_full_url(), "http://example.com/s?q=%F8",
+                    (meta, equiv))
 
     def test_template_contents_are_not_links_or_title(self):
         b = mechanize.Browser()
