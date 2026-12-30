@@ -506,6 +506,28 @@ class BrowserTests(TestCase):
             (b"base64 utf-8", "q=%C5%99"),
             # forms are never sent as UTF-16
             (b"utf-16", "q=%C5%99"),
+            # only the names that browsers know are used
+            (b"idna", "q=%F8"),
+            (b"punycode", "q=%F8"),
+            (b"utf-8-sig", "q=%F8"),
+            (b"utf-32", "q=%F8"),
+            (b"cp037", "q=%F8"),
+            (b"utf-7", "q=%F8"),
+            (b"unicode_escape", "q=%F8"),
+            (b"UTF_8", "q=%F8"),
+            (b"utf-8;", "q=%F8"),
+            (b"utf-8&nbsp;x", "q=%F8"),
+            (b"x-user-defined", "q=%F8"),
+            (b"utf_8_sig utf-8", "q=%C5%99"),
+            (b"\tutf-8\n", "q=%C5%99"),
+            # these mean the same as in browsers, not as in Python
+            (b"x-cp1251", "q=%26%23345%3B"),
+            (b"iso-8859-9", "q=%26%23345%3B"),
+            # browsers send UTF-8 for the encodings that they refuse to read
+            (b"hz-gb-2312", "q=%C5%99"),
+            (b"ISO-2022-KR", "q=%C5%99"),
+            (b"iso-2022-cn", "q=%C5%99"),
+            (b"replacement", "q=%C5%99"),
             # without a known one, the encoding of the page is used
             (b"", "q=%F8"),
             (b" ", "q=%F8"),

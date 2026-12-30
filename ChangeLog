@@ -2,6 +2,8 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, forms are now sent in the encoding of their
+	accept-charset attribute. mechanize now depends on webencodings
 	* As in browsers, the contents of <template> elements are no longer part of
 	forms, links or the title, except for declarative shadow roots
 	(<template shadowrootmode>), whose forms and links can still be used. With

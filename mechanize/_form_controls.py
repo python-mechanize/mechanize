@@ -10,6 +10,8 @@ import warnings
 from io import BytesIO
 from mimetypes import guess_type
 
+import webencodings
+
 from . import _request
 from ._rfc3986 import normalize_separators
 from .polyglot import (as_unicode, is_py2, iteritems, unicode_type, urlencode,
@@ -29,16 +31,6 @@ else:
 
 def normalize_line_endings(text):
     return re.sub(r"\r\n|\r|\n", "\r\n", text)
-
-
-def is_text_encoding(name):
-    """Return True if name is a codec that can be used to encode text."""
-    try:
-        # the undefined codec is a text encoding that always fails
-        u''.encode(name)
-        return getattr(codecs.lookup(name), '_is_text_encoding', True)
-    except (LookupError, ValueError):
-        return False
 
 
 def encode_form_value(value, encoding):
@@ -110,11 +102,23 @@ def form_method(value):
         'get', 'post', 'dialog') else 'GET'
 
 
+# the labels of the "replacement" encoding of the Encoding standard
+_replacement_labels = frozenset((
+    'csiso2022kr', 'hz-gb-2312', 'iso-2022-cn', 'iso-2022-cn-ext',
+    'iso-2022-kr', 'replacement'))
+
+
 def form_encoding(accept_charset, page_encoding):
     """Return the encoding for the value of an accept-charset attribute."""
-    for name in re.split(r'[\s,]+', accept_charset or ''):
-        if name and is_text_encoding(name):
-            return name
+    for label in re.split(r'[\t\n\f\r ,]+', accept_charset or ''):
+        if label.lower() in _replacement_labels:
+            return 'utf-8'
+        # only use the names that browsers know, Python also has codecs that
+        # cannot be used for forms
+        encoding = webencodings.lookup(label)
+        # Python has no codec for x-user-defined
+        if encoding is not None and encoding.name != 'x-user-defined':
+            return encoding.codec_info.name
     return page_encoding
 
 
