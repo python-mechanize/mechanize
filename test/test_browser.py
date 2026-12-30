@@ -492,6 +492,37 @@ class BrowserTests(TestCase):
             self.assertEqual(
                 b.click().get_full_url(), "http://example.com/s?" + query)
 
+    def test_accept_charset(self):
+        html = b'''<html><body>
+<form action="/s" accept-charset="%s"><input name="q"></form></body></html>'''
+        for accept_charset, query in [
+            (b"utf-8", "q=%C5%99"),
+            (b" UTF-8 ", "q=%C5%99"),
+            (b"windows-1251", "q=%26%23345%3B"),
+            # the first one that is known is used
+            (b"utf-8 windows-1251", "q=%C5%99"),
+            (b"windows-1251, utf-8", "q=%26%23345%3B"),
+            (b"blah utf-8", "q=%C5%99"),
+            (b"base64 utf-8", "q=%C5%99"),
+            # forms are never sent as UTF-16
+            (b"utf-16", "q=%C5%99"),
+            # without a known one, the encoding of the page is used
+            (b"", "q=%F8"),
+            (b" ", "q=%F8"),
+            (b"blah", "q=%F8"),
+            (b"unknown", "q=%F8"),
+        ]:
+            b = mechanize.Browser()
+            b.set_response(mechanize.make_response(
+                html % accept_charset,
+                [("Content-Type", "text/html; charset=iso-8859-2")],
+                "http://example.com/", 200, "OK"))
+            b.select_form(nr=0)
+            b["q"] = u"\u0159"
+            self.assertEqual(
+                b.click().get_full_url(), "http://example.com/s?" + query,
+                accept_charset)
+
     def test_multipart_name_encoding(self):
         html = b'''<html><body>
 <form action="/s" method="post" enctype="multipart/form-data">

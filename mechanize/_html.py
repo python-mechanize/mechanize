@@ -5,6 +5,7 @@ import copy
 import re
 
 from ._form import _iter_elements, parse_forms, resolve_base_url
+from ._form_controls import is_text_encoding
 from ._headersutil import is_html as _is_html
 from ._headersutil import split_header_words
 from ._rfc3986 import clean_url, urljoin
@@ -82,16 +83,6 @@ def iterlinks(root, base_url):
 
 def compress_whitespace(text):
     return re.sub(r'\s+', ' ', text or '').strip()
-
-
-def is_text_encoding(name):
-    """Return True if name is a codec that can be used to encode text."""
-    try:
-        # the undefined codec is a text encoding that always fails
-        u''.encode(name)
-        return getattr(codecs.lookup(name), '_is_text_encoding', True)
-    except (LookupError, ValueError):
-        return False
 
 
 def find_bom_encoding(raw):
