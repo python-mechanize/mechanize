@@ -59,6 +59,16 @@ going away after saving and loading.
     r = mechanize.urlopen("http://foobar.com/")
     cj.save("/some/file", ignore_discard=True, ignore_expires=True)
 
+As in browsers, a cookie set without a ``Domain`` attribute is only sent back to
+the host that set it, not to its subdomains.  To send such cookies to
+subdomains as well, use:
+
+.. code-block:: python
+
+    policy = mechanize.DefaultCookiePolicy(
+        strict_ns_domain=mechanize.DefaultCookiePolicy.DomainLiberal)
+    cj = mechanize.CookieJar(policy)
+
 JavaScript code can set cookies; mechanize does not support this.  See
 :ref:`jsfaq`.
 

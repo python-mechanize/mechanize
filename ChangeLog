@@ -2,6 +2,10 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, cookies set without a Domain attribute are now only
+	sent to the host that set them, not to its subdomains. This includes such
+	cookies loaded from files. To get the old behaviour, use
+	DefaultCookiePolicy(strict_ns_domain=DefaultCookiePolicy.DomainLiberal)
 	* As in browsers, cookie attributes that can't be read are now ignored,
 	instead of losing the cookie or all the cookies of the response: Max-Age
 	that is not a whole number, Domain without a value and Path that does not
