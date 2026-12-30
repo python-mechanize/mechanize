@@ -543,6 +543,21 @@ class CookieTests(unittest.TestCase):
                 [cookie.value for cookie in cj], ["2"] if is_kept else [],
                 attributes[:60])
 
+    def test_unreadable_set_cookie2_attributes_are_ignored(self):
+        # The same rules as for Set-Cookie
+        url = "http://example.com/dir/page"
+        for attribute in (
+                "domain", 'domain=""', "max-age", "max-age=oops",
+                'max-age="+60"', 'path="dir"'):
+            cj = mechanize.CookieJar(
+                mechanize.DefaultCookiePolicy(rfc2965=True))
+            cj.extract_cookies(
+                FakeResponse(
+                    ["Set-Cookie2: a=1; Version=1; " + attribute], url),
+                mechanize.Request(url))
+            cookie = cj._cookies["example.com"]["/dir/"]["a"]
+            self.assertTrue(cookie.discard, attribute)
+
     def test_default_path_with_query(self):
         cj = mechanize.CookieJar()
         uri = "http://example.com/?spam/eggs"
@@ -1103,8 +1118,6 @@ class CookieTests(unittest.TestCase):
         for headers in [
             ["Set-Cookie: "],  # actually, nothing wrong with this
             ["Set-Cookie2: "],  # ditto
-                # missing domain value
-            ["Set-Cookie2: a=foo; path=/; Version=1; domain"],
                 # bad version
             ["Set-Cookie: b=foo; version=spam"],
         ]:

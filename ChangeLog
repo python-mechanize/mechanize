@@ -2,6 +2,11 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, cookie attributes that can't be read are now ignored,
+	instead of losing the cookie or all the cookies of the response: Max-Age
+	that is not a whole number, Domain without a value and Path that does not
+	start with "/". This also applies to Set-Cookie2, and means that values
+	such as Max-Age=+60 no longer set an expiry time
 	* As in browsers, Refresh values no longer need "url=" before the URL, the
 	time can end with a comma or white space, and a value such as "0;" reloads
 	the page. So some refreshes that used to be ignored are now followed, for
