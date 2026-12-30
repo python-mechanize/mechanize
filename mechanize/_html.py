@@ -4,7 +4,7 @@ import codecs
 import copy
 import re
 
-from ._form import parse_forms, resolve_base_url
+from ._form import _iter_elements, parse_forms, resolve_base_url
 from ._headersutil import is_html as _is_html
 from ._headersutil import split_header_words
 from ._rfc3986 import clean_url, urljoin
@@ -44,8 +44,10 @@ def elem_text(elem):
     if elem.text:
         yield elem.text
     for child in elem:
-        for text in elem_text(child):
-            yield text
+        # the contents of a template are not part of the text
+        if not (is_string(child.tag) and child.tag.lower() == 'template'):
+            for text in elem_text(child):
+                yield text
         if child.tail:
             yield child.tail
 
@@ -53,9 +55,8 @@ def elem_text(elem):
 def iterlinks(root, base_url):
     link_tags = {"a": "href", "area": "href", "iframe": "src"}
     base_url = resolve_base_url(root, base_url)
-    for tag in root.iter('*'):
-        if not is_string(tag.tag):
-            continue
+    # links in shadow roots can be followed, those in other templates cannot
+    for tag in _iter_elements(root, ('template',), set()):
         q = tag.tag.lower()
         attr = link_tags.get(q)
         if attr is not None:
@@ -213,7 +214,9 @@ def can_decode(data, encoding):
 
 
 def get_title(root):
-    for title in root.iter('title'):
+    for title in _iter_elements(root, ('template',)):
+        if title.tag != 'title':
+            continue
         text = compress_whitespace(title.text)
         if text:
             return text

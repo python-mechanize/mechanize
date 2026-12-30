@@ -2,6 +2,12 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, the contents of <template> elements are no longer part of
+	forms, links or the title, except for declarative shadow roots
+	(<template shadowrootmode>), whose forms and links can still be used. With
+	html5lib up to 1.1, templates with omitted end tags, such as
+	<template><li></template>, can hide the rest of the page. Install
+	html5-parser to avoid that
 	* As in browsers, the options of a <select> with a form attribute are now
 	submitted with that form, and a control whose form attribute is empty or
 	does not name a form now belongs to global_form, not to the enclosing form

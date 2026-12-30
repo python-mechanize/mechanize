@@ -61,20 +61,47 @@ def element_text(elem, excluded):
 _BASE_EXCLUDED_SUBTREES = frozenset(('svg', 'math', 'template'))
 
 
-def _iter_elements(root, excluded):
-    # Walk in document order without descending into excluded subtrees.
+# Elements that can have a shadow root, as can custom elements
+_SHADOW_HOSTS = frozenset((
+    'article', 'aside', 'blockquote', 'body', 'div', 'footer', 'h1', 'h2',
+    'h3', 'h4', 'h5', 'h6', 'header', 'main', 'nav', 'p', 'section', 'span'))
+
+
+def _is_declarative_shadow_root(elem, host):
+    mode = elem.get('shadowrootmode')
+    if mode is None or mode.lower() not in ('open', 'closed'):
+        return False
+    tag = host.tag.lower()
+    return tag in _SHADOW_HOSTS or '-' in tag
+
+
+def _iter_elements(root, excluded, shadow_roots=None):
+    # Walk in document order without descending into excluded subtrees. If
+    # shadow_roots is a set, the <template> elements that browsers turn into
+    # shadow roots are added to it and walked, even if 'template' is excluded.
     # Use a stack so deeply nested documents cannot exhaust the recursion limit.
-    stack = [iter((root,))]
+    hosts = set()
+    stack = [(None, iter((root,)))]
     while stack:
-        elem = next(stack[-1], None)
+        parent, children = stack[-1]
+        elem = next(children, None)
         if elem is None:
             stack.pop()
             continue
         if not is_string(elem.tag):
             continue
         yield elem
-        if elem.tag.lower() not in excluded:
-            stack.append(iter(elem))
+        q = elem.tag.lower()
+        descend = q not in excluded
+        if (q == 'template' and shadow_roots is not None and
+                parent is not None and parent not in hosts and
+                _is_declarative_shadow_root(elem, parent)):
+            # only the first one of a host is used
+            hosts.add(parent)
+            shadow_roots.add(elem)
+            descend = True
+        if descend:
+            stack.append((elem, iter(elem)))
 
 
 def _find_base_href(root):
@@ -183,10 +210,17 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
     forms, labels = [], []
     form_elems = []
     form_id_map = {}
-    # Template contents are not part of the document until instantiated.
-    all_elems = tuple(_iter_elements(root, ('template',)))
-    parent_map = {c: p for p in all_elems for c in p}
-    id_to_labels = defaultdict(list)
+    # Template contents are not part of the document until instantiated, except
+    # for declarative shadow roots, which users see and can submit
+    shadow_roots = set()
+    all_elems = tuple(_iter_elements(root, ('template',), shadow_roots))
+    # A shadow root is a separate tree, so its children have no parent here
+    parent_map = {
+        c: p for p in all_elems if p not in shadow_roots for c in p}
+    # The shadow root that each element is in, or None for the document. Ids
+    # are only unique, and can only be referred to, within one of these trees
+    tree_of = {c: p for p in shadow_roots for c in p}
+    id_to_labels = defaultdict(lambda: defaultdict(list))
     base_url = resolve_base_url(root, document_url)
     global_form = HTMLForm(document_url, encoding=encoding, base_url=base_url)
     label_texts = {}
@@ -211,6 +245,9 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
     for e in all_elems:
         q = e.tag.lower()
         parent = parent_map.get(e)
+        if parent is not None:
+            tree_of[e] = tree_of.get(parent)
+        tree = tree_of.get(e)
         if parent in fieldset_disabled:
             fieldset_disabled.add(e)
         elif (parent is not None and parent.tag.lower() == 'fieldset' and
@@ -224,13 +261,13 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
             form_elems.append(e)
             fid = e.get('id')
             if fid:
-                form_id_map[fid] = e
+                form_id_map[tree, fid] = e
         elif q == 'label':
             for_id = e.get('for')
             if for_id is not None:
                 label = Label(label_text_of(e), for_id)
                 labels.append(label)
-                id_to_labels[for_id].append(label)
+                id_to_labels[tree][for_id].append(label)
 
     def parent_of(elem, parent_name):
         q = elem
@@ -254,7 +291,8 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
             # the base URL
             action = base_url if document_url is None else document_url
         form = HTMLForm(action, method, enctype, name, form_elem.attrib,
-                        request_class, forms, labels, id_to_labels,
+                        request_class, forms, labels,
+                        id_to_labels[tree_of.get(form_elem)],
                         encoding=encoding, base_url=base_url)
         forms_map[form_elem] = form
         forms.append(form)
@@ -285,7 +323,7 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
             if fid is None:
                 form_elem = parent_of(elem, 'form')
             else:
-                form_elem = form_id_map.get(fid)
+                form_elem = form_id_map.get((tree_of.get(elem), fid))
             form = forms_map.get(form_elem, global_form)
             if q != 'option' and elem in fieldset_disabled:
                 # Controls read their disabled state from attrs, so it shows

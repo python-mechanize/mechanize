@@ -400,6 +400,16 @@ class BrowserTests(TestCase):
             self.assertEqual(
                 b.click().get_full_url(), "http://example.com/s?q=%F8", meta)
 
+    def test_template_contents_are_not_links_or_title(self):
+        b = mechanize.Browser()
+        b.set_html(
+            '<template><title>no</title><a href="/no">no</a></template>'
+            '<title>yes</title>'
+            '<a href="/yes">y<template>no</template>es</a>')
+        self.assertEqual(b.title(), 'yes')
+        self.assertEqual([(x.url, x.text) for x in b.links()],
+                         [('/yes', 'yes')])
+
     def test_unusable_encoding(self):
         # charsets that are unknown or cannot encode text are ignored
         html = u"""<html><head>%s</head><body>

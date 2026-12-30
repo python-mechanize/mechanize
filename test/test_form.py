@@ -269,6 +269,49 @@ class ParseTests(unittest.TestCase):  # {{{
         br.select_form(nr=0)
         self.assertEqual(br.click_pairs(), [('qty', '2')])
 
+    def test_template_with_omitted_end_tags(self):
+        root = content_parser(b'<template><li></template><input>')
+        if root.find('.//template//input') is not None:
+            self.skipTest('this html5lib cannot parse templates')
+        br = mechanize.Browser()
+        for contents in ('<li>row', '<p>row', '<dd>row', '<ul><li>row'):
+            br.set_html('<form><template>%s</template><input name="a"></form>'
+                        % contents)
+            br.select_form(nr=0)
+            self.assertEqual(br.click_pairs(), [('a', '')], contents)
+
+    def test_declarative_shadow_root(self):
+        br = mechanize.Browser()
+        br.set_html('''
+            <form id="f" action="/outer"><input name="outer" value="1">
+              <div><template shadowrootmode="open">
+                <input name="stray" value="2">
+                <input name="other" value="3" form="f">
+              </template></div>
+            </form>
+            <my-element><template shadowrootmode="CLOSED">
+              <form id="f" action="/shadow">
+                <label for="q">Query</label><input id="q" name="q" value="4">
+              </form>
+              <a href="/shadow-link">shadow</a>
+            </template></my-element>
+            <label for="q">Not this one</label>
+            <ul><li><template shadowrootmode="open">
+              <form action="/not-a-host"></form>
+            </template></li></ul>
+            <div><template shadowrootmode="open"></template>
+              <template shadowrootmode="open">
+                <form action="/second-root"></form></template></div>''')
+        outer, shadow = br.forms()
+        self.assertEqual(outer.click_pairs(), [('outer', '1')])
+        self.assertEqual(shadow.click_pairs(), [('q', '4')])
+        self.assertEqual(
+            [x.text for x in shadow.find_control('q').get_labels()],
+            ['Query'])
+        self.assertEqual(
+            [c.name for c in br.global_form().controls], ['stray', 'other'])
+        self.assertEqual([x.url for x in br.links()], ['/shadow-link'])
+
     def test_unknown_control(self):
         f = BytesIO("""<form action="abc">
 <input type="bogus">
