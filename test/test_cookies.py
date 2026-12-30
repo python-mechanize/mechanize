@@ -1051,6 +1051,23 @@ class CookieTests(unittest.TestCase):
                     assert c._cookies["www.acme.com"]["/"][name].secure, \
                         "secure=%s cookie registered non-secure" % value
 
+    def test_discard(self):
+        # the presence of Discard alone makes a cookie that has a lifetime a
+        # session cookie, whatever value the attribute has
+        from mechanize import CookieJar, DefaultCookiePolicy
+
+        url = "http://www.acme.com/"
+        for int, vs in ((interact_netscape, ""),
+                        (interact_2965, "; Version=1")):
+            c = CookieJar(DefaultCookiePolicy(rfc2965=True))
+            int(c, url, "foo=bar%s; max-age=100" % vs)
+            assert not c._cookies["www.acme.com"]["/"]["foo"].discard, \
+                "persistent cookie registered as session cookie"
+            for attr in ("discard", "discard=", "discard=false", "discard=0"):
+                int(c, url, "foo=bar%s; max-age=100; %s" % (vs, attr))
+                assert c._cookies["www.acme.com"]["/"]["foo"].discard is True, \
+                    "%s cookie not registered as session cookie" % attr
+
     def test_quote_cookie_value(self):
         from mechanize import CookieJar, DefaultCookiePolicy
         c = CookieJar(policy=DefaultCookiePolicy(rfc2965=True))
