@@ -280,6 +280,74 @@ class EncodingFinderTests(TestCase):
         self.assertEqual(encoding_finder.encoding(response), "utf-8")
 
 
+class PageEncodingTests(TestCase):
+
+    def browser(self, title, encoding, how):
+        head = b''
+        headers = [('Content-type', 'text/html')]
+        if how == 'header':
+            headers = [('Content-type', 'text/html; charset=' + encoding)]
+        elif how == 'meta':
+            head = b'<meta charset="%s">' % encoding.encode('ascii')
+        br = mechanize.Browser()
+        br.set_response(test_html_response(
+            b'<html><head>' + head + b'<title>' + title + b'</title></head>'
+            b'<body><a href="next">Next</a><form><input name="q"></form>'
+            b'</body></html>', headers=headers, url='http://example.com/'))
+        return br
+
+    def test_larger_encodings(self):
+        # browsers read the encodings on the left as those on the right
+        for encoding, codec, title in (
+                ('iso-8859-1', 'cp1252', u'\u201cyes\u201d \u2013 5 \u20ac'),
+                ('us-ascii', 'cp1252', u'caf\xe9 \u201cok\u201d'),
+                ('iso-8859-9', 'cp1254', u'\u201c\u0130stanbul\u201d'),
+                ('tis-620', 'cp874', u'\u201c\u0e44\u0e17\u0e22\u201d'),
+                ('gb2312', 'gbk', u'\u6731\u9555\u57fa'),
+                ('shift_jis', 'cp932', u'\u9ad9\u5cf6\u5c4b \u2460'),
+                ('euc-kr', 'cp949', u'\ud3b2\uc2dc'),
+                ('big5', 'big5hkscs', u'\u5571')):
+            for how in 'header', 'meta':
+                with self.subTest(encoding=encoding, how=how):
+                    br = self.browser(title.encode(codec), encoding, how)
+                    self.assertEqual(br.title(), title)
+
+    def test_damaged_characters(self):
+        # as in browsers, the rest of the page can still be read
+        for encoding, damaged in (
+                ('utf-8', b'\xff'),
+                ('windows-1253', b'\xaa'),
+                ('shift_jis', b'\xff'),
+                ('euc-jp', b'\xff'),
+                ('gb2312', b'\xff'),
+                ('big5', b'\xff'),
+                ('euc-kr', b'\xff'),
+                # not known to browsers
+                ('cp857', b'\xd5')):
+            for how in 'header', 'meta':
+                with self.subTest(encoding=encoding, how=how):
+                    br = self.browser(b'Start ' + damaged + b' end',
+                                      encoding, how)
+                    self.assertTrue(br.title().startswith(u'Start '))
+                    self.assertTrue(br.title().endswith(u' end'))
+                    self.assertEqual([x.text for x in br.links()], ['Next'])
+                    self.assertEqual(len(br.forms()), 1)
+
+    def test_byte_order_mark_and_declaration(self):
+        root = content_parser(
+            b'\xef\xbb\xbf<meta charset="shift_jis"><title>\xc3\xa9</title>')
+        self.assertEqual(get_title(root), u'\xe9')
+
+    def test_damaged_character_in_undeclared_encoding(self):
+        # html5-parser guesses the encoding from the first 50 KB
+        text = u'\u65e5\u672c\u8a9e\u306e\u30da\u30fc\u30b8\u3067\u3059\u3002'
+        br = self.browser(
+            b'Title</title><p>' + (text * 5000).encode('euc-jp') +
+            b'\xff</p><title>', '', None)
+        self.assertEqual(br.title(), 'Title')
+        self.assertEqual([x.text for x in br.links()], ['Next'])
+
+
 class TitleTests(TestCase):
 
     def test_title_parsing(self):
