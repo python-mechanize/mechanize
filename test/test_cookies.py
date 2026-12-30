@@ -524,6 +524,38 @@ class CookieTests(unittest.TestCase):
                 self.assertFalse(cookie.domain_specified)
                 self.assertIn("b=2", interact_netscape(cj, url))
 
+    def test_expires_with_two_digit_year(self):
+        # As in browsers (RFC 6265, section 5.1.1), 70 to 99 are 1970 to 1999
+        url = "http://example.com/"
+        for expires, is_kept in (
+                # often used to delete a cookie
+                ("Thu, 01-Jan-70 00:00:01 GMT", False),
+                ("Thursday, 01-Jan-70 00:00:01 GMT", False),
+                ('"Thu, 01-Jan-70 00:00:01 GMT"', False),
+                ("Thu, 01 Jan 70 00:00:01 GMT", False),
+                ("01-Jan-70 00:00:01", False),
+                ("Thu, 01-Jan-76 00:00:01 GMT", False),
+                ("Fri, 31-Dec-99 23:59:59 GMT", False),
+                ("Sat, 01-Jan-00 00:00:01 GMT", False),
+                ("Tue, 31-Dec-69 23:59:59 GMT", True),
+                ("Wed, 01-Jan-2070 00:00:01 GMT", True)):
+            for jar in (mechanize.CookieJar, mechanize.LWPCookieJar,
+                        mechanize.MozillaCookieJar):
+                for attributes in (
+                        "Path=/; Expires=" + expires,
+                        "expires = " + expires + " ;Path=/"):
+                    cj = jar()
+                    interact_netscape(cj, url, "a=1; Path=/", "b=1; Path=/")
+                    interact_netscape(cj, url, "a=2; " + attributes)
+                    self.assertEqual(
+                        sorted((cookie.name, cookie.value) for cookie in cj),
+                        [("a", "2")] * is_kept + [("b", "1")],
+                        (jar, attributes))
+        # Only the attribute is read as a date
+        cj = mechanize.CookieJar()
+        interact_netscape(cj, url, "expires=01-Jan-70 00:00:01")
+        self.assertEqual([cookie.value for cookie in cj], ["01-Jan-70 00:00:01"])
+
     def test_max_age(self):
         url = "http://example.com/"
         past = "; Expires=Wed, 09 Jun 2021 10:18:14 GMT"

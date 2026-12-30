@@ -49,8 +49,45 @@ class Cookie(_Cookie):
         return not (self == other)
 
 
+def _four_digit_year(match):
+    year = match.group(2)
+    return match.group(1) + ("19" if year >= "70" else "20") + year
+
+
+class _SetCookieHeaders:
+    """The headers of a response, with four-digit years in Expires.
+
+    http.cookiejar takes the nearest year, so that 01-Jan-70, which is often
+    used to delete a cookie, is in the future. In cookies, the years 70 to 99
+    are always 1970 to 1999 (RFC 6265 section 5.1.1).
+
+    """
+
+    _two_digit_year = re.compile(
+        r"(;\s*expires\s*=[^;]*?\b[0-9]{1,2}[\s-]+[a-z]{3,9}[\s-]+)"
+        r"([0-9]{2})(?![0-9])", re.I)
+
+    def __init__(self, response):
+        self._headers = response.info()
+
+    def info(self):
+        return self
+
+    def get_all(self, name, default=None):
+        values = self._headers.get_all(name, default)
+        if values and name.lower() == "set-cookie":
+            values = [
+                self._two_digit_year.sub(_four_digit_year, value)
+                for value in values]
+        return values
+
+
 class _AttributeNormalizer:
     """Reading of cookie attributes, shared by all the cookie jars"""
+
+    def make_cookies(self, response, request):
+        """Return sequence of Cookie objects extracted from response object."""
+        return super().make_cookies(_SetCookieHeaders(response), request)
 
     def _normalized_cookie_tuples(self, attrs_set):
         """Return list of tuples containing normalised cookie information.
