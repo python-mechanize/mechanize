@@ -840,6 +840,20 @@ class CookieTests(unittest.TestCase):
                 self.assertEqual(interact_netscape(br.cookiejar, url), expected)
                 self.assertEqual(interact_netscape(cj, url), expected)
 
+    def test_strict_ns_domain_flags(self):
+        P = mechanize.DefaultCookiePolicy
+        by_position = (None, None, True, False, None, False, False, True,
+                       False, P.DomainLiberal)
+        for policy, expected in (
+                (P(strict_ns_domain=P.DomainStrictNoDots), ""),
+                (P(strict_ns_domain=P.DomainRFC2965Match), ""),
+                (P(strict_ns_domain=P.DomainLiberal), "a=1"),
+                (P(*by_position), "a=1")):
+            cj = mechanize.CookieJar(policy)
+            interact_netscape(cj, "http://example.com/", "a=1")
+            self.assertEqual(
+                interact_netscape(cj, "http://www.example.com/"), expected)
+
     def test_two_component_domain_ns(self):
         # Netscape: .www.bar.com, www.bar.com,
         # .bar.com, bar.com, no domain should

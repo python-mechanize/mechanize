@@ -201,14 +201,22 @@ class DefaultCookiePolicy(_DefaultCookiePolicy):
     def __init__(self, *args, **kwargs):
         # A cookie without a Domain attribute is only sent to the host that
         # set it, see RFC 6265 sections 5.3 and 5.4
-        kwargs.setdefault('strict_ns_domain', self.DomainStrictNonDomain)
+        # Asking for other strictness flags keeps this one, only
+        # DomainLiberal turns it off
+        if len(args) < 10:  # strict_ns_domain was not passed by position
+            flags = kwargs.get('strict_ns_domain')
+            if flags != self.DomainLiberal:
+                kwargs['strict_ns_domain'] = (
+                    (flags or 0) | self.DomainStrictNonDomain)
         _DefaultCookiePolicy.__init__(self, *args, **kwargs)
 
 
 class CookieJar(_AttributeNormalizer, CJ):
 
     def __init__(self, policy=None):
-        CJ.__init__(self, policy or DefaultCookiePolicy())
+        if policy is None:
+            policy = DefaultCookiePolicy()
+        CJ.__init__(self, policy)
 
     def __getstate__(self):
         ans = self.__dict__.copy()
@@ -252,8 +260,9 @@ class CookieJar(_AttributeNormalizer, CJ):
 class LWPCookieJar(_AttributeNormalizer, LWPCJ):
 
     def __init__(self, filename=None, delayload=False, policy=None):
-        LWPCJ.__init__(
-            self, filename, delayload, policy or DefaultCookiePolicy())
+        if policy is None:
+            policy = DefaultCookiePolicy()
+        LWPCJ.__init__(self, filename, delayload, policy)
 
 
 try:
@@ -268,8 +277,9 @@ else:
 class MozillaCookieJar(_AttributeNormalizer, MCJ):
 
     def __init__(self, filename=None, delayload=False, policy=None):
-        MCJ.__init__(
-            self, filename, delayload, policy or DefaultCookiePolicy())
+        if policy is None:
+            policy = DefaultCookiePolicy()
+        MCJ.__init__(self, filename, delayload, policy)
 
     def _really_load(self, f, filename, ignore_discard, ignore_expires):
         now = time.time()
