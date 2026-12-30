@@ -836,7 +836,8 @@ class CookieTests(unittest.TestCase):
                     ("http://example.org/", "b=2"),
                     ("http://www.example.org/", "b=2"),
                     ("http://127.0.0.1/", "c=3")):
-                self.assertEqual(interact_netscape(br.cookiejar, url), expected)
+                sent = interact_netscape(br.cookiejar, url)
+                self.assertEqual(sent, expected)
                 self.assertEqual(interact_netscape(cj, url), expected)
 
     def test_strict_ns_domain_flags(self):
