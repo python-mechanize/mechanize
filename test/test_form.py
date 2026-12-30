@@ -338,6 +338,19 @@ class ParseTests(unittest.TestCase):  # {{{
         self.assertEqual(len(f.controls), 2)
         self.assertEqual([c.name for c in f.controls], 'c d'.split())
 
+    def test_form_attribute_with_duplicate_ids(self):
+        html = """
+            <input name="external" form="order">
+            <form id="order"></form>
+            <form id="order"><input name="local"></form>
+            <div id="other"></div>
+            <form id="other"><input name="unowned" form="other"></form>
+        """
+        forms, global_form = _form.parse_forms(content_parser(html.encode('ascii')), 'http://example.com')
+        self.assertEqual([[c.name for c in form.controls] for form in forms],
+                         [['external'], ['local'], []])
+        self.assertEqual([c.name for c in global_form.controls], ['unowned'])
+
     def test_form_attribute_without_form(self):
         # As in browsers, the enclosing form is not used when there is a form
         # attribute that does not name a form
