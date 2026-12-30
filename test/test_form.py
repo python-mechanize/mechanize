@@ -283,6 +283,25 @@ class ParseTests(unittest.TestCase):  # {{{
         self.assertEqual(len(f.controls), 2)
         self.assertEqual([c.name for c in f.controls], 'c d'.split())
 
+    def test_form_attribute_without_form(self):
+        # As in browsers, the enclosing form is not used when there is a form
+        # attribute that does not name a form
+        for value in ('missing', '', 'not-a-form'):
+            html = """
+                <p id="not-a-form"></p>
+                <form>
+                    <input name="a" form="%s">
+                    <textarea name="b" form="%s"></textarea>
+                    <select name="c" form="%s"><option>1</option></select>
+                    <button name="d" form="%s"></button>
+                </form>
+            """ % ((value,) * 4)
+            root = content_parser(html.encode('ascii'))
+            forms, global_form = _form.parse_forms(root, 'http://example.com')
+            self.assertEqual([c.name for c in forms[0].controls], [])
+            self.assertEqual([c.name for c in global_form.controls],
+                             ['a', 'b', 'c', 'd'])
+
     def test_select_form_attribute(self):
         forms = parse_file(BytesIO("""
             <form id="first">

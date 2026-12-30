@@ -277,10 +277,12 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
             # Options belong to the select's form, which can be elsewhere.
             owner = attrs['__select'] if q == 'option' else elem
             fid = owner.get('form')
-            if fid and fid in form_id_map:
-                form_elem = form_id_map[fid]
-            else:
+            # As in browsers, a form attribute that does not name a form
+            # means there is no form, even inside a <form>
+            if fid is None:
                 form_elem = parent_of(elem, 'form')
+            else:
+                form_elem = form_id_map.get(fid)
             form = forms_map.get(form_elem, global_form)
             if q != 'option' and elem in fieldset_disabled:
                 # Controls read their disabled state from attrs, so it shows

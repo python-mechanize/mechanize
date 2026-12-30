@@ -2,6 +2,9 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, the options of a <select> with a form attribute are now
+	submitted with that form, and a control whose form attribute is empty or
+	does not name a form now belongs to global_form, not to the enclosing form
 	* As in browsers, cookies set without a Domain attribute are now only
 	sent to the host that set them, not to its subdomains. This includes such
 	cookies loaded from files. To get the old behaviour, use
