@@ -257,6 +257,18 @@ class MockResponse:
 
 
 class ParseTests(unittest.TestCase):  # {{{
+    def test_template_contents(self):
+        br = mechanize.Browser()
+        br.set_html('''
+            <template><form id="sample"><input name="example"></form></template>
+            <form id="order">
+                <template><div><input name="qty" value="0"></div></template>
+                <input name="qty" value="2">
+            </form>''')
+        self.assertEqual(len(list(br.forms())), 1)
+        br.select_form(nr=0)
+        self.assertEqual(br.click_pairs(), [('qty', '2')])
+
     def test_unknown_control(self):
         f = BytesIO("""<form action="abc">
 <input type="bogus">

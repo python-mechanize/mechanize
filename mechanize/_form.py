@@ -61,10 +61,9 @@ def element_text(elem, excluded):
 _BASE_EXCLUDED_SUBTREES = frozenset(('svg', 'math', 'template'))
 
 
-def _find_base_href(root):
-    # Return the href of the first <base> element in document order that has
-    # one, without descending into the excluded subtrees. Iterative, so that
-    # deeply nested documents cannot exhaust the recursion limit.
+def _iter_elements(root, excluded):
+    # Walk in document order without descending into excluded subtrees.
+    # Use a stack so deeply nested documents cannot exhaust the recursion limit.
     stack = [iter((root,))]
     while stack:
         elem = next(stack[-1], None)
@@ -73,13 +72,17 @@ def _find_base_href(root):
             continue
         if not is_string(elem.tag):
             continue
-        q = elem.tag.lower()
-        if q == 'base':
+        yield elem
+        if elem.tag.lower() not in excluded:
+            stack.append(iter(elem))
+
+
+def _find_base_href(root):
+    for elem in _iter_elements(root, _BASE_EXCLUDED_SUBTREES):
+        if elem.tag.lower() == 'base':
             href = elem.get('href')
             if href is not None:
                 return href
-        elif q not in _BASE_EXCLUDED_SUBTREES:
-            stack.append(iter(elem))
 
 
 def _is_opaque(url):
@@ -180,8 +183,8 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
     forms, labels = [], []
     form_elems = []
     form_id_map = {}
-    all_elems = tuple(
-        e for e in root.iter('*') if is_string(e.tag))
+    # Template contents are not part of the document until instantiated.
+    all_elems = tuple(_iter_elements(root, ('template',)))
     parent_map = {c: p for p in all_elems for c in p}
     id_to_labels = defaultdict(list)
     base_url = resolve_base_url(root, document_url)
