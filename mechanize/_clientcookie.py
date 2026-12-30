@@ -132,10 +132,10 @@ class CookieJar(CJ):
                     # only first value is significant
                     continue
                 if k == "domain":
-                    if v is None:
-                        _debug("   missing value for domain attribute")
-                        bad_cookie = True
-                        break
+                    if not v:
+                        # RFC 6265 section 5.2.3
+                        _debug("   ignoring domain attribute without a value")
+                        continue
                     # RFC 2965 section 3.3.3
                     v = v.lower()
                 if k == "expires":
@@ -147,14 +147,14 @@ class CookieJar(CJ):
                                "attribute: treating as session cookie")
                         continue
                 if k == "max-age":
+                    if not re.match(r"-?[0-9]+\Z", v or ""):
+                        # RFC 6265 section 5.2.2
+                        _debug("   ignoring max-age attribute with a missing "
+                               "or invalid (non-numeric) value")
+                        continue
                     max_age_set = True
-                    try:
-                        v = int(v)
-                    except ValueError:
-                        _debug("   missing or invalid (non-numeric) value for "
-                               "max-age attribute")
-                        bad_cookie = True
-                        break
+                    # int() refuses very long numbers
+                    v = int(v[:20])
                     # convert RFC 2965 Max-Age to seconds since epoch
                     # XXX Strictly you're supposed to follow RFC 2616
                     #   age-calculation rules.  Remember that zero Max-Age
@@ -164,6 +164,10 @@ class CookieJar(CJ):
                 if not v and k == 'path':
                     # Added by Kovid, not in stdlib implementation
                     v = '/'
+                if k == "path" and not v.startswith("/"):
+                    # RFC 6265 section 5.2.4
+                    _debug("   ignoring path attribute that isn't absolute")
+                    continue
                 if (k in value_attrs) or (k in boolean_attrs):
                     if (v is None and
                             k not in ("port", "comment", "commenturl")):
