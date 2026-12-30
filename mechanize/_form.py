@@ -269,17 +269,19 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
         q = elem.tag.lower()
         cfunc = control_names.get(q)
         if cfunc is not None:
-            fid = elem.get('form')
-            if fid and fid in form_id_map:
-                form_elem = form_id_map[fid]
-            else:
-                form_elem = parent_of(elem, 'form')
-            form = forms_map.get(form_elem, global_form)
             try:
                 control_type, control_name, attrs = cfunc(
                     elem, parent_of, label_text_of, attrs_map)
             except SkipControl:
                 continue
+            # Options belong to the select's form, which can be elsewhere.
+            owner = attrs['__select'] if q == 'option' else elem
+            fid = owner.get('form')
+            if fid and fid in form_id_map:
+                form_elem = form_id_map[fid]
+            else:
+                form_elem = parent_of(elem, 'form')
+            form = forms_map.get(form_elem, global_form)
             if q != 'option' and elem in fieldset_disabled:
                 # Controls read their disabled state from attrs, so it shows
                 # up in control.attrs/item.attrs, the element is not modified.
