@@ -4,6 +4,8 @@ import codecs
 import copy
 import re
 
+import webencodings
+
 from ._form import _iter_elements, parse_forms, resolve_base_url
 from ._headersutil import is_html as _is_html
 from ._headersutil import split_header_words
@@ -201,7 +203,8 @@ def content_parser(data,
     if not is_html:
         return
     try:
-        from html5_parser import parse
+        from html5_parser import (
+            check_for_meta_charset, detect_encoding, parse)
     except Exception:
         from html5lib import parse
         kw = {'namespaceHTMLElements': False}
@@ -214,7 +217,32 @@ def content_parser(data,
                 kw['default_encoding'] = default_encoding
         return parse(data, **kw)
     else:
+        if isinstance(data, bytes):
+            transport_encoding = (
+                transport_encoding or find_bom_encoding(data) or
+                check_for_meta_charset(data) or detect_encoding(data) or
+                default_encoding)
+            # html5-parser reads these without decoding them first
+            if transport_encoding and transport_encoding.lower() not in (
+                    'utf-8', 'utf8', 'ascii'):
+                data = decode_page(data, transport_encoding)
         return parse(data, transport_encoding=transport_encoding)
+
+
+def decode_page(data, encoding):
+    """Decode a page like browsers do.
+
+    They read many encodings as a larger one, for example iso-8859-1 as
+    windows-1252 and gb2312 as gbk, and replace damaged characters.
+    html5-parser raises an error in both cases.
+    """
+    known = webencodings.lookup(encoding)
+    if known is None or known.name == 'replacement':
+        # browsers don't read pages in these encodings at all
+        codec = codecs.lookup(encoding)
+    else:
+        codec = known.codec_info
+    return codec.decode(data, 'replace')[0]
 
 
 def can_decode(data, encoding):
