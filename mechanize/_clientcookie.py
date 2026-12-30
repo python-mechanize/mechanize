@@ -4,10 +4,11 @@ import re
 import time
 from .polyglot import (
     Cookie as _Cookie, CookieJar as CJ, MozillaCookieJar as MCJ, request_host
-    as request_host_lc, DEFAULT_HTTP_PORT, CookiePolicy, DefaultCookiePolicy,
-    FileCookieJar, LoadError, LWPCookieJar as LWPCJ, _debug, domain_match,
-    eff_request_host, escape_path, is_HDN, lwp_cookie_str, reach, request_path,
-    request_port, user_domain_match, iteritems)
+    as request_host_lc, DEFAULT_HTTP_PORT, CookiePolicy,
+    DefaultCookiePolicy as _DefaultCookiePolicy, FileCookieJar, LoadError,
+    LWPCookieJar as LWPCJ, _debug, domain_match, eff_request_host,
+    escape_path, is_HDN, lwp_cookie_str, reach, request_path, request_port,
+    user_domain_match, iteritems)
 
 __all__ = [
     'DEFAULT_HTTP_PORT', 'CookiePolicy', 'DefaultCookiePolicy',
@@ -195,7 +196,19 @@ class _AttributeNormalizer:
         return cookie_tuples
 
 
+class DefaultCookiePolicy(_DefaultCookiePolicy):
+
+    def __init__(self, *args, **kwargs):
+        # A cookie without a Domain attribute is only sent to the host that
+        # set it, see RFC 6265 sections 5.3 and 5.4
+        kwargs.setdefault('strict_ns_domain', self.DomainStrictNonDomain)
+        _DefaultCookiePolicy.__init__(self, *args, **kwargs)
+
+
 class CookieJar(_AttributeNormalizer, CJ):
+
+    def __init__(self, policy=None):
+        CJ.__init__(self, policy or DefaultCookiePolicy())
 
     def __getstate__(self):
         ans = self.__dict__.copy()
@@ -237,7 +250,10 @@ class CookieJar(_AttributeNormalizer, CJ):
 
 
 class LWPCookieJar(_AttributeNormalizer, LWPCJ):
-    pass
+
+    def __init__(self, filename=None, delayload=False, policy=None):
+        LWPCJ.__init__(
+            self, filename, delayload, policy or DefaultCookiePolicy())
 
 
 try:
@@ -250,6 +266,10 @@ else:
 
 
 class MozillaCookieJar(_AttributeNormalizer, MCJ):
+
+    def __init__(self, filename=None, delayload=False, policy=None):
+        MCJ.__init__(
+            self, filename, delayload, policy or DefaultCookiePolicy())
 
     def _really_load(self, f, filename, ignore_discard, ignore_expires):
         now = time.time()

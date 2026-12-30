@@ -788,6 +788,37 @@ class CookieTests(unittest.TestCase):
         # XXXX This should be compared with the Konqueror (kcookiejar.cpp) and
         # Mozilla implementations.
 
+    def test_cookie_without_domain_is_host_only(self):
+        # RFC 6265 sections 5.3 and 5.4
+        for jar_class in (mechanize.CookieJar, mechanize.LWPCookieJar,
+                          mechanize.MozillaCookieJar):
+            for args in ({}, {'policy': mechanize.DefaultCookiePolicy()}):
+                cj = jar_class(**args)
+                interact_netscape(cj, "http://example.com/", "host=1",
+                                  "all=2; Domain=example.com")
+                self.assertEqual(
+                    interact_netscape(cj, "http://example.com/"),
+                    "host=1; all=2")
+                self.assertEqual(
+                    interact_netscape(cj, "http://www.example.com/"), "all=2")
+
+    def test_host_only_cookie_in_file(self):
+        for jar_class in (mechanize.LWPCookieJar, mechanize.MozillaCookieJar):
+            with tempfile.NamedTemporaryFile(delete=False) as f:
+                pass
+            self.addCleanup(os.unlink, f.name)
+            cj = jar_class(f.name)
+            interact_netscape(cj, "http://example.com/", "host=1",
+                              "all=2; Domain=example.com")
+            cj.save(ignore_discard=True)
+            cj = jar_class(f.name)
+            cj.load(ignore_discard=True)
+            self.assertEqual(
+                sorted(interact_netscape(cj, "http://example.com/").split("; ")),
+                ["all=2", "host=1"])
+            self.assertEqual(
+                interact_netscape(cj, "http://www.example.com/"), "all=2")
+
     def test_two_component_domain_ns(self):
         # Netscape: .www.bar.com, www.bar.com,
         # .bar.com, bar.com, no domain should
@@ -802,13 +833,13 @@ class CookieTests(unittest.TestCase):
         assert len(c) == 1
         assert c._cookies["foo.net"]["/"]["ns"].value == "bar"
         assert interact_netscape(c, "http://foo.net/") == "ns=bar"
-        # *will* be returned to any other domain (unlike RFC 2965)...
-        assert interact_netscape(c, "http://www.foo.net/") == "ns=bar"
+        # won't be returned to any other domain...
+        assert interact_netscape(c, "http://www.foo.net/") == ""
         # ...unless requested otherwise
         pol = DefaultCookiePolicy(
-            strict_ns_domain=DefaultCookiePolicy.DomainStrictNonDomain)
+            strict_ns_domain=DefaultCookiePolicy.DomainLiberal)
         c.set_policy(pol)
-        assert interact_netscape(c, "http://www.foo.net/") == ""
+        assert interact_netscape(c, "http://www.foo.net/") == "ns=bar"
 
         # unlike RFC 2965, even explicit two-component domain is OK,
         # because .foo.net matches foo.net
