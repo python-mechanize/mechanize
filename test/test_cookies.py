@@ -1043,6 +1043,13 @@ class CookieTests(unittest.TestCase):
                     "non-secure cookie registered secure"
                 assert c._cookies["www.acme.com"]["/"]["foo2"].secure, \
                     "secure cookie registered non-secure"
+                # the value of the Secure attribute does not matter, its
+                # presence alone makes the cookie secure (RFC 6265 5.2.5)
+                for i, value in enumerate(("", "false", "0")):
+                    name = "foo%d" % (i + 3)
+                    int(c, url, "%s=bar%s; secure=%s" % (name, vs, value))
+                    assert c._cookies["www.acme.com"]["/"][name].secure, \
+                        "secure=%s cookie registered non-secure" % value
 
     def test_quote_cookie_value(self):
         from mechanize import CookieJar, DefaultCookiePolicy

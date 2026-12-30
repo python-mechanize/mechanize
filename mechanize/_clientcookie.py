@@ -134,9 +134,10 @@ class _AttributeNormalizer:
                 # don't lose case distinction for unknown fields
                 if lc in value_attrs or lc in boolean_attrs:
                     k = lc
-                if k in boolean_attrs and v is None:
-                    # boolean cookie-attribute is present, but has no value
-                    # (like "discard", rather than "port=80")
+                if k in boolean_attrs:
+                    # boolean cookie-attribute: its presence alone counts,
+                    # whatever value it has (RFC 6265 section 5.2.5 for
+                    # Secure, so "secure=" and "secure=false" are secure)
                     v = True
                 if k in standard:
                     # only first value is significant
