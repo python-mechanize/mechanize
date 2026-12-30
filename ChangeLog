@@ -4,7 +4,9 @@ look that way.
 Unreleased
 	* As in browsers, a cookie with a Secure attribute is now secure whatever
 	value the attribute has, so "secure=" no longer makes a cookie that is
-	sent over plain HTTP. The same applies to the Discard attribute
+	sent over plain HTTP
+	* A cookie with a Discard attribute is now a session cookie whatever value
+	the attribute has, so "discard=" no longer leaves a cookie persistent
 	* As in browsers, the euro sign is now sent as a character in forms
 	encoded in GBK, GB2312 or Big5, not as &#8364;
 	* As in browsers, forms are now sent in the encoding of their
