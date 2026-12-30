@@ -2,6 +2,8 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, the euro sign is now sent as a character in forms
+	encoded in GBK, GB2312 or Big5, not as &#8364;
 	* As in browsers, forms are now sent in the encoding of their
 	accept-charset attribute. mechanize now depends on webencodings
 	* As in browsers, the contents of <template> elements are no longer part of

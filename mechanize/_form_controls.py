@@ -39,8 +39,15 @@ def encode_form_value(value, encoding):
     if name.startswith('utf-16'):
         # forms are never sent as UTF-16
         name = 'utf-8'
+    if name == 'gb2312':
+        # browsers use GBK for this
+        name = 'gbk'
     if name not in ('ascii', 'iso8859-1', 'cp1252'):
-        return value.encode(name, 'xmlcharrefreplace')
+        # Python cannot encode the euro sign in these, browsers can
+        euro = {'gbk': b'\x80', 'big5': b'\xa3\xe1'}.get(name)
+        parts = value.split(u'\u20ac') if euro else [value]
+        return (euro or b'').join(
+            part.encode(name, 'xmlcharrefreplace') for part in parts)
     # browsers use windows-1252 for all of these. Unlike Python, their version
     # of it also maps the five bytes that are otherwise unused to the control
     # characters with the same numbers.

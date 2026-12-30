@@ -545,6 +545,31 @@ class BrowserTests(TestCase):
                 b.click().get_full_url(), "http://example.com/s?" + query,
                 accept_charset)
 
+    def test_euro_sign_in_chinese_encodings(self):
+        html = b'''<meta charset="%s">
+<form action="/s" accept-charset="%s"><input name="q"></form>'''
+        for page, accept_charset, query in [
+            (b"utf-8", b"gbk", "q=a%80b%80"),
+            (b"utf-8", b"gb2312", "q=a%80b%80"),
+            (b"utf-8", b"big5", "q=a%A3%E1b%A3%E1"),
+            (b"utf-8", b"big5-hkscs", "q=a%A3%E1b%A3%E1"),
+            (b"gbk", b"", "q=a%80b%80"),
+            (b"gb2312", b"", "q=a%80b%80"),
+            (b"big5", b"", "q=a%A3%E1b%A3%E1"),
+            # the standard encoder of gb18030 has its own bytes for it
+            (b"utf-8", b"gb18030", "q=a%A2%E3b%A2%E3"),
+        ]:
+            b = mechanize.Browser()
+            b.set_response(mechanize.make_response(
+                html % (page, accept_charset),
+                [("Content-Type", "text/html")],
+                "http://example.com/", 200, "OK"))
+            b.select_form(nr=0)
+            b["q"] = u"a\u20acb\u20ac"
+            self.assertEqual(
+                b.click().get_full_url(), "http://example.com/s?" + query,
+                (page, accept_charset))
+
     def test_multipart_name_encoding(self):
         html = b'''<html><body>
 <form action="/s" method="post" enctype="multipart/form-data">
