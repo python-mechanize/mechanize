@@ -31,6 +31,16 @@ def normalize_line_endings(text):
     return re.sub(r"\r\n|\r|\n", "\r\n", text)
 
 
+def is_text_encoding(name):
+    """Return True if name is a codec that can be used to encode text."""
+    try:
+        # the undefined codec is a text encoding that always fails
+        u''.encode(name)
+        return getattr(codecs.lookup(name), '_is_text_encoding', True)
+    except (LookupError, ValueError):
+        return False
+
+
 def encode_form_value(value, encoding):
     """Encode a form name or value the way browsers do."""
     name = codecs.lookup(encoding).name
@@ -98,6 +108,14 @@ def form_method(value):
     """Return the method for the value of a method or formmethod attribute."""
     return value if value and value.lower() in (
         'get', 'post', 'dialog') else 'GET'
+
+
+def form_encoding(accept_charset, page_encoding):
+    """Return the encoding for the value of an accept-charset attribute."""
+    for name in re.split(r'[\s,]+', accept_charset or ''):
+        if name and is_text_encoding(name):
+            return name
+    return page_encoding
 
 
 def form_enctype(value):
