@@ -504,6 +504,43 @@ class CookieTests(unittest.TestCase):
         interact_netscape(c, "http://www.acme.com/blah/rhubarb/", 'eggs="bar"')
         assert "/blah/rhubarb" in c._cookies["www.acme.com"]
 
+    def test_unreadable_attributes_are_ignored(self):
+        # As in browsers (RFC 6265, section 5.2), the cookie is kept, and so
+        # are the other cookies of the response
+        url = "http://example.com/dir/page"
+        for attribute in (
+                "Max-Age", "Max-Age=", "Max-Age=oops", "Max-Age=3600.5",
+                "Max-Age=+3600", "Max-Age=1_000", "Domain", "Domain=",
+                "Path=dir"):
+            cj = mechanize.CookieJar()
+            interact_netscape(cj, url, "a=1", "b=2; " + attribute, "c=3")
+            self.assertEqual(
+                sorted(cookie.name for cookie in cj), ["a", "b", "c"],
+                attribute)
+            cookie = cj._cookies["example.com"]["/dir"]["b"]
+            self.assertTrue(cookie.discard)
+            self.assertFalse(cookie.domain_specified)
+            self.assertIn("b=2", interact_netscape(cj, url))
+
+    def test_max_age(self):
+        url = "http://example.com/"
+        past = "; Expires=Wed, 09 Jun 2021 10:18:14 GMT"
+        for attributes, is_kept in (
+                ("Max-Age=60" + past, True),
+                (past[2:] + "; Max-Age=60", True),
+                ("Max-Age=" + "9" * 5000, True),
+                ("Max-Age=0", False),
+                ("Max-Age=-1", False),
+                # Expires counts if Max-Age can't be read
+                ("Max-Age=oops" + past, False),
+                ("Max-Age" + past, False)):
+            cj = mechanize.CookieJar()
+            interact_netscape(cj, url, "a=1")
+            interact_netscape(cj, url, "a=2; " + attributes)
+            self.assertEqual(
+                [cookie.value for cookie in cj], ["2"] if is_kept else [],
+                attributes[:60])
+
     def test_default_path_with_query(self):
         cj = mechanize.CookieJar()
         uri = "http://example.com/?spam/eggs"
@@ -1066,8 +1103,6 @@ class CookieTests(unittest.TestCase):
             ["Set-Cookie2: "],  # ditto
                 # missing domain value
             ["Set-Cookie2: a=foo; path=/; Version=1; domain"],
-                # bad max-age
-            ["Set-Cookie: b=foo; max-age=oops"],
                 # bad version
             ["Set-Cookie: b=foo; version=spam"],
         ]:
