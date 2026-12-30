@@ -505,7 +505,7 @@ class Browser(UserAgentBase):
         '''
         self.cookiejar.set_cookie(
             Cookie(0, name, value, None, False, domain, True, False, path,
-                   True, False, None, False, None, None, None))
+                   True, False, None, False, None, None, {}))
 
     @property
     def cookiejar(self):

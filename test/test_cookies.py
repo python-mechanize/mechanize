@@ -819,6 +819,20 @@ class CookieTests(unittest.TestCase):
             self.assertEqual(
                 interact_netscape(cj, "http://www.example.com/"), "all=2")
 
+    def test_save_simple_cookie(self):
+        for jar_class in (mechanize.LWPCookieJar, mechanize.MozillaCookieJar):
+            with tempfile.NamedTemporaryFile(delete=False) as f:
+                pass
+            self.addCleanup(os.unlink, f.name)
+            br = mechanize.Browser()
+            br.set_cookiejar(jar_class(f.name))
+            br.set_simple_cookie("a", "1", ".example.com")
+            br.cookiejar.save()
+            cj = jar_class(f.name)
+            cj.load(ignore_discard=True)
+            self.assertEqual(
+                interact_netscape(cj, "http://www.example.com/"), "a=1")
+
     def test_two_component_domain_ns(self):
         # Netscape: .www.bar.com, www.bar.com,
         # .bar.com, bar.com, no domain should
