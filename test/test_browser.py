@@ -364,6 +364,42 @@ class BrowserTests(TestCase):
             self.assertEqual(
                 b.click().get_full_url(), "http://example.com/s?" + query)
 
+    def test_declared_encoding(self):
+        # forms are sent in the encoding that the page declares, however the
+        # declaration is written
+        pragma = '<meta http-equiv=Content-Type content=%s>'
+        declared = '<meta charset="iso-8859-2">'
+        for meta in [
+            declared,
+            "<meta charset=iso-8859-2>",
+            "<META CHARSET = ISO-8859-2 />",
+            '<meta charset=" iso-8859-2 ">',
+            '<meta name="x" charset="iso-8859-2">',
+            pragma % '"text/html; charset=iso-8859-2"',
+            pragma % "text/html;charset=iso-8859-2",
+            pragma % '"text/html; charset = \'iso-8859-2\'"',
+            '<?xml version="1.0" encoding="iso-8859-2"?>',
+            # these don't declare the encoding of the page
+            '<!-- <meta charset="utf-8"> -->' + declared,
+            '<script>"<meta charset=utf-8>"</script>' + declared,
+            '<meta name="description" content="charset=koi8-r">' + declared,
+            '<meta charset="">' + declared,
+            '<meta charset="blah">' + declared,
+            # the first one is used
+            declared + '<meta charset="utf-8">',
+            '<?xml version="1.0" encoding="utf-8"?>' + declared,
+        ]:
+            b = mechanize.Browser()
+            b.set_response(mechanize.make_response(
+                (meta + '<form action="/s"><input name="q"></form>').encode(
+                    "ascii"),
+                [("Content-Type", "text/html")],
+                "http://example.com/", 200, "OK"))
+            b.select_form(nr=0)
+            b["q"] = u"\u0159"
+            self.assertEqual(
+                b.click().get_full_url(), "http://example.com/s?q=%F8", meta)
+
     def test_unusable_encoding(self):
         # charsets that are unknown or cannot encode text are ignored
         html = u"""<html><head>%s</head><body>
