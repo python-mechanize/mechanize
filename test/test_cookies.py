@@ -1,5 +1,6 @@
 """Tests for _clientcookie."""
 
+import email
 import errno
 import inspect
 import os
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import warnings
 from io import BytesIO
 
 import mechanize
@@ -556,6 +558,18 @@ class CookieTests(unittest.TestCase):
         cj = mechanize.CookieJar()
         interact_netscape(cj, url, "expires=01-Jan-70 00:00:01")
         self.assertEqual([cookie.value for cookie in cj], ["01-Jan-70 00:00:01"])
+
+    def test_set_cookie_header_that_is_not_a_string(self):
+        # email gives a Header object for non-ASCII bytes
+        response = FakeResponse()
+        response._headers = email.message_from_bytes(
+            b"Set-Cookie: a=\xe9; Expires=Thu, 01-Jan-70 00:00:01 GMT\n\n")
+        cj = mechanize.CookieJar()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            cj.extract_cookies(response, Request("http://example.com/"))
+        self.assertEqual(len(caught), 1)
+        self.assertEqual(len(cj), 0)
 
     def test_max_age(self):
         url = "http://example.com/"

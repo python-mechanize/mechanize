@@ -76,8 +76,11 @@ class _SetCookieHeaders:
     def get_all(self, name, default=None):
         values = self._headers.get_all(name, default)
         if values and name.lower() == "set-cookie":
+            # leave values that aren't strings, such as email.header.Header, to
+            # the error handling of http.cookiejar
             values = [
                 self._two_digit_year.sub(_four_digit_year, value)
+                if isinstance(value, str) else value
                 for value in values]
         return values
 
