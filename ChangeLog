@@ -10,6 +10,9 @@ Unreleased
 	* LWPCookieJar and MozillaCookieJar now read cookie attributes the same
 	way as CookieJar. This also means that in them an empty Path, or one
 	without a value, now means "/"
+	* As in browsers, two-digit years from 70 to 99 in the Expires attribute of
+	cookies are now always 1970 to 1999, and 00 to 69 are 2000 to 2069. So a
+	cookie that a site deletes with 01-Jan-70 is no longer kept until 2070
 	* As in browsers, Refresh values no longer need "url=" before the URL, the
 	time can end with a comma or white space, and a value such as "0;" reloads
 	the page. So some refreshes that used to be ignored are now followed, for
