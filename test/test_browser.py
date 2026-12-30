@@ -410,6 +410,19 @@ class BrowserTests(TestCase):
         self.assertEqual([(x.url, x.text) for x in b.links()],
                          [('/yes', 'yes')])
 
+    def test_late_declared_encoding(self):
+        # forms are sent in the encoding that the page was read with, even if
+        # the parser did not see the declaration
+        b = mechanize.Browser()
+        b.set_response(mechanize.make_response(
+            b'<p>' + b'x' * 60000 + b'</p><meta charset=iso-8859-2>'
+            b'<form action="/s"><input name="q" value="\xc5\x99"></form>',
+            [("Content-Type", "text/html")],
+            "http://example.com/", 200, "OK"))
+        b.select_form(nr=0)
+        self.assertEqual(
+            b.click().get_full_url(), "http://example.com/s?q=%C5%99")
+
     def test_unusable_encoding(self):
         # charsets that are unknown or cannot encode text are ignored
         html = u"""<html><head>%s</head><body>

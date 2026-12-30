@@ -8,6 +8,11 @@ Unreleased
 	html5lib up to 1.1, templates with omitted end tags, such as
 	<template><li></template>, can hide the rest of the page. Install
 	html5-parser to avoid that
+	* As in browsers, forms are now sent in the declared encoding of a page
+	when its <meta> element is not written with quotes and charset first. So
+	some forms that were sent as UTF-8 are now sent in, for example,
+	ISO-8859-1 or Shift_JIS, with characters that the encoding lacks sent as
+	&#NNNN;
 	* As in browsers, the options of a <select> with a form attribute are now
 	submitted with that form, and a control whose form attribute is empty or
 	does not name a form now belongs to global_form, not to the enclosing form

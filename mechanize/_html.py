@@ -13,6 +13,18 @@ from .polyglot import is_string
 DEFAULT_ENCODING = "utf-8"
 
 
+def parser_missed_declaration(raw):
+    """Return True if the page was read without regard to any <meta> element
+    that declares its encoding"""
+    # html5lib reads the page again if it finds one later, html5-parser only
+    # looks at the start of the page
+    try:
+        from html5_parser import check_for_meta_charset
+    except Exception:
+        return False
+    return check_for_meta_charset(raw) is None
+
+
 def find_declared_encoding(root, raw):
     """Return the encoding that a page declares or None.
 
@@ -318,9 +330,13 @@ class Factory:
                 is_html=self.is_html,
                 transport_encoding=transport_encoding)
             # forms use the same encoding as the page itself is read with
+            declared_in = self._root
+            if (self._content_parser is content_parser and
+                    parser_missed_declaration(raw)):
+                declared_in = None  # only look for an XML declaration
             self.form_encoding = (
                 transport_encoding or
-                find_declared_encoding(self._root, raw) or default_encoding)
+                find_declared_encoding(declared_in, raw) or default_encoding)
         return self._root
 
     @property
