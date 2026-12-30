@@ -2157,6 +2157,22 @@ class HeadParserTests(unittest.TestCase):
             headers = HTTPEquivParser(html)()
             self.assertEqual(result, headers)
 
+    def test_duplicate_meta_attributes_first_wins(self):
+        # As in browsers, when a <meta> element repeats an attribute the
+        # first occurrence counts and later ones are ignored, as already
+        # happens for a repeated charset.
+        from mechanize import HTTPEquivParser
+        cases = [
+            (b'<meta http-equiv="refresh" http-equiv="content-type"'
+             b' content="5; url=/x">',
+             [(b"refresh", b"5; url=/x")]),
+            (b'<meta content="5" content="0; url=/evil"'
+             b' http-equiv="refresh">',
+             [(b"refresh", b"5")]),
+        ]
+        for html, result in cases:
+            self.assertEqual(HTTPEquivParser(html)(), result)
+
     def test_numeric_entity_cp1252(self):
         from mechanize._equiv import replace_entity
         import re
