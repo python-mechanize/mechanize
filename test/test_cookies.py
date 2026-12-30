@@ -533,6 +533,7 @@ class CookieTests(unittest.TestCase):
                 ("Thursday, 01-Jan-70 00:00:01 GMT", False),
                 ('"Thu, 01-Jan-70 00:00:01 GMT"', False),
                 ("Thu, 01 Jan 70 00:00:01 GMT", False),
+                ("Thu, 01/Jan/70 00:00:01 GMT", False),
                 ("01-Jan-70 00:00:01", False),
                 ("Thu, 01-Jan-76 00:00:01 GMT", False),
                 ("Fri, 31-Dec-99 23:59:59 GMT", False),

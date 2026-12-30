@@ -64,7 +64,7 @@ class _SetCookieHeaders:
     """
 
     _two_digit_year = re.compile(
-        r"(;\s*expires\s*=[^;]*?\b[0-9]{1,2}[\s-]+[a-z]{3,9}[\s-]+)"
+        r"(;\s*expires\s*=[^;]*?\b[0-9]{1,2}[\s/-]+[a-z]{3,9}[\s/-]+)"
         r"([0-9]{2})(?![0-9])", re.I)
 
     def __init__(self, response):
