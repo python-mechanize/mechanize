@@ -283,6 +283,21 @@ class ParseTests(unittest.TestCase):  # {{{
         self.assertEqual(len(f.controls), 2)
         self.assertEqual([c.name for c in f.controls], 'c d'.split())
 
+    def test_select_form_attribute(self):
+        forms = parse_file(BytesIO("""
+            <form id="first">
+                <select name="color" form="second">
+                    <option>red</option>
+                    <option selected>blue</option>
+                </select>
+            </form>
+            <form id="second"></form>
+            <select name="size" form="second"><option>large</option></select>
+        """), 'http://example.com')
+        self.assertEqual(forms[0].click_pairs(), [])
+        self.assertEqual(forms[1].click_pairs(),
+                         [('color', 'blue'), ('size', 'large')])
+
     def test_ParseFileEx(self):
         # empty "outer form" (where the "outer form" is the form consisting of
         # all controls outside of any form)
