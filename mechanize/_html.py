@@ -11,48 +11,33 @@ from ._rfc3986 import clean_url, urljoin
 from .polyglot import is_string
 
 DEFAULT_ENCODING = "utf-8"
-_encoding_pats = (
-    # XML declaration
-    r'<\?[^<>]+encoding\s*=\s*[\'"](.*?)[\'"][^<>]*>',
-    # HTML 5 charset
-    r'''<meta\s+charset=['"]([-_a-z0-9]+)['"][^<>]*>(?:\s*</meta>){0,1}''',
-    # HTML 4 Pragma directive
-    r'''<meta\s+?[^<>]*?content\s*=\s*['"][^'"]*?charset=([-_a-z0-9]+)[^'"]*?['"][^<>]*>(?:\s*</meta>){0,1}''',
-)
 
 
-def compile_pats(binary):
-    for raw in _encoding_pats:
-        if binary:
-            raw = raw.encode('ascii')
-        yield re.compile(raw, flags=re.IGNORECASE)
+def find_declared_encoding(root, raw):
+    """Return the encoding that a page declares or None.
 
-
-class LazyEncodingPats(object):
-
-    def __call__(self, binary=False):
-        attr = 'binary_pats' if binary else 'unicode_pats'
-        pats = getattr(self, attr, None)
-        if pats is None:
-            pats = tuple(compile_pats(binary))
-            setattr(self, attr, pats)
-        for pat in pats:
-            yield pat
-
-
-lazy_encoding_pats = LazyEncodingPats()
-
-
-def find_declared_encoding(raw, limit=50*1024):
-    prefix = raw[:limit]
-    is_binary = isinstance(raw, bytes)
-    for pat in lazy_encoding_pats(is_binary):
-        m = pat.search(prefix)
-        if m is not None:
-            ans = m.group(1)
-            if is_binary:
-                ans = ans.decode('ascii', 'replace')
-                return ans
+    :param root: The parsed page or None if it is not HTML
+    :param raw: The source of the page
+    """
+    for meta in () if root is None else root.iter('meta'):
+        encoding = meta.get('charset')
+        if (encoding is None and
+                meta.get('http-equiv', '').strip().lower() == 'content-type'):
+            m = re.search(
+                r'''charset\s*=\s*(?:["']\s*)?([^\s;"']+)''',
+                meta.get('content', ''), flags=re.IGNORECASE)
+            encoding = m and m.group(1)
+        if encoding and is_text_encoding(encoding.strip()):
+            return encoding.strip()
+    # the parsers drop the XML declaration
+    prefix = raw[:50*1024]
+    if isinstance(prefix, bytes):
+        prefix = prefix.decode('latin-1')
+    m = re.search(
+        r'''<\?[^<>]+?encoding\s*=\s*['"]([^'"<>]*)['"]''',
+        prefix, flags=re.IGNORECASE)
+    if m is not None and is_text_encoding(m.group(1)):
+        return m.group(1)
 
 
 def elem_text(elem):
@@ -322,12 +307,6 @@ class Factory:
             transport_encoding = (
                 find_bom_encoding(raw) or
                 get_encoding_from_response(response))
-            declared_encoding = find_declared_encoding(raw)
-            if declared_encoding and not is_text_encoding(declared_encoding):
-                declared_encoding = None
-            # forms use the same encoding as the page itself is read with
-            self.form_encoding = (
-                transport_encoding or declared_encoding or default_encoding)
             self._root = self._content_parser(
                 raw,
                 url=response.geturl() if response else None,
@@ -335,6 +314,10 @@ class Factory:
                 default_encoding=default_encoding,
                 is_html=self.is_html,
                 transport_encoding=transport_encoding)
+            # forms use the same encoding as the page itself is read with
+            self.form_encoding = (
+                transport_encoding or
+                find_declared_encoding(self._root, raw) or default_encoding)
         return self._root
 
     @property

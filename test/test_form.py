@@ -96,7 +96,7 @@ def parse_file_ex(file,
                   add_global=True):
     raw = file.read()
     root = content_parser(raw, transport_encoding=encoding)
-    form_encoding = find_declared_encoding(raw) or encoding
+    form_encoding = find_declared_encoding(root, raw) or encoding
     forms, global_form = _form.parse_forms(
         root,
         base_uri,
