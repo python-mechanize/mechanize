@@ -827,11 +827,18 @@ class CookieTests(unittest.TestCase):
             br = mechanize.Browser()
             br.set_cookiejar(jar_class(f.name))
             br.set_simple_cookie("a", "1", ".example.com")
+            br.set_simple_cookie("b", "2", "example.org")
+            br.set_simple_cookie("c", "3", "127.0.0.1")
             br.cookiejar.save()
             cj = jar_class(f.name)
             cj.load(ignore_discard=True)
-            self.assertEqual(
-                interact_netscape(cj, "http://www.example.com/"), "a=1")
+            for url, expected in (
+                    ("http://www.example.com/", "a=1"),
+                    ("http://example.org/", "b=2"),
+                    ("http://www.example.org/", "b=2"),
+                    ("http://127.0.0.1/", "c=3")):
+                self.assertEqual(interact_netscape(br.cookiejar, url), expected)
+                self.assertEqual(interact_netscape(cj, url), expected)
 
     def test_two_component_domain_ns(self):
         # Netscape: .www.bar.com, www.bar.com,

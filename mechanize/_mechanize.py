@@ -503,6 +503,12 @@ class Browser(UserAgentBase):
             browser.set_simple_cookie('some_key', 'some_value', '.example.com',
                                       path='/some-page')
         '''
+        # Cookie files record only the leading dot, not domain_specified, so
+        # without the dot the cookie would not be sent to subdomains after
+        # being saved and loaded. IP addresses have no subdomains.
+        if ('.' in domain and not domain.startswith('.') and
+                ':' not in domain and not re.search(r'\.\d+$', domain)):
+            domain = '.' + domain
         self.cookiejar.set_cookie(
             Cookie(0, name, value, None, False, domain, True, False, path,
                    True, False, None, False, None, None, {}))
