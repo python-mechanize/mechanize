@@ -813,9 +813,8 @@ class CookieTests(unittest.TestCase):
             cj.save(ignore_discard=True)
             cj = jar_class(f.name)
             cj.load(ignore_discard=True)
-            self.assertEqual(
-                sorted(interact_netscape(cj, "http://example.com/").split("; ")),
-                ["all=2", "host=1"])
+            sent = interact_netscape(cj, "http://example.com/")
+            self.assertEqual(sorted(sent.split("; ")), ["all=2", "host=1"])
             self.assertEqual(
                 interact_netscape(cj, "http://www.example.com/"), "all=2")
 
