@@ -83,6 +83,32 @@ _big5_overrides = {
 }
 
 
+def encode_cp932(text):
+    """Encode text as Shift_JIS the way browsers do."""
+    parts = _ibm_extensions_pat.split(text)
+    return b''.join(
+        _ibm_extensions[part] if i % 2 else
+        part.encode('cp932', 'xmlcharrefreplace')
+        for i, part in enumerate(parts))
+
+
+def _find_ibm_extensions():
+    # cp932 has these characters twice. Python encodes them in rows ED and EE,
+    # browsers in rows FA to FC.
+    ans = {}
+    for lead in (0xfa, 0xfb, 0xfc):
+        for trail in range(0x40, 0xfd):
+            encoded = bytes((lead, trail))
+            char = encoded.decode('cp932', 'ignore')
+            if len(char) == 1 and char.encode('cp932')[0] in (0xed, 0xee):
+                ans[char] = encoded
+    return ans
+
+
+_ibm_extensions = _find_ibm_extensions()
+_ibm_extensions_pat = re.compile(u'([%s])' % u''.join(_ibm_extensions))
+
+
 def encode_big5(text):
     """Encode text as Big5 the way browsers do."""
     ans = []
@@ -111,6 +137,7 @@ def encode_form_value(value, encoding):
         # Python encodes private use characters in it, browsers don't
         value = re.sub(u'[\ue000-\ue757\uf8f0-\uf8f3]',
                        lambda m: u'&#%d;' % ord(m.group()), value)
+        return encode_cp932(value)
     if name == 'big5hkscs':
         return encode_big5(value)
     if name == 'gbk':
