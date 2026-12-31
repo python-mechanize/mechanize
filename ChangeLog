@@ -3,7 +3,8 @@ look that way.
 
 Unreleased
 	* As in browsers, an <option> in a <datalist> inside a <select> is no
-	longer one of the options of the <select>
+	longer one of the options of the <select>. html5lib up to 1.1 drops the
+	<datalist> tags there, so install html5-parser to get this
 	* As in browsers, <input type="range"> now always has a number between its
 	min and max that matches its step, and <input type="color"> without a
 	value is black

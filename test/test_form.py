@@ -258,6 +258,9 @@ class MockResponse:
 
 class ParseTests(unittest.TestCase):  # {{{
     def test_datalist_options_in_select(self):
+        root = content_parser(b'<select><datalist></datalist></select>')
+        if root.find('.//datalist') is None:
+            self.skipTest('this html5lib drops <datalist> inside <select>')
         br = mechanize.Browser()
         br.set_html('''<form>
             <select name="a">
