@@ -743,6 +743,13 @@ class HTTPRedirectHandler(BaseHandler):
         if new is None:
             return
 
+        # did a redirect choose the username and password in the URL?
+        if new.get_url_userinfo() == req.get_url_userinfo():
+            new._userinfo_from_redirect = getattr(
+                req, '_userinfo_from_redirect', False)
+        else:
+            new._userinfo_from_redirect = True
+
         # loop detection
         # .redirect_dict has a key url if url was previously visited.
         if hasattr(req, 'redirect_dict'):
@@ -984,12 +991,17 @@ def find_user_password(password_mgr, auth_header, realm, uri, req):
     """Find what to answer a challenge with.
 
     As in browsers, the user name and password in the URL are only sent when
-    the server asks for them, and win over the ones that were added for it.
+    the server asks for them, and win over the ones that were added for it,
+    unless it was a redirect that put them in the URL.
     They are never sent to a proxy.
     """
     if auth_header == 'Authorization':
         userinfo = req.get_url_userinfo()
         if userinfo is not None:
+            if getattr(req, '_userinfo_from_redirect', False):
+                added = password_mgr.find_user_password(realm, uri)
+                if added[1] is not None:
+                    return added
             user, password = splitpasswd(userinfo)
             return unquote(user), unquote(password or '')
     return password_mgr.find_user_password(realm, uri)

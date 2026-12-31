@@ -2048,6 +2048,9 @@ class URLCredentialsTests(TestCase):
                 if path == "/away":
                     code = 302
                     headers.append(("Location", "http://other.test/"))
+                elif path == "/other-user":
+                    code = 302
+                    headers.append(("Location", "http://e:f@a.test/"))
                 elif path == "/here":
                     code = 302
                     headers.append(("Location", "/"))
@@ -2168,6 +2171,16 @@ class URLCredentialsTests(TestCase):
             mechanize.Request("http://other.test/"))
         self.assertEqual(
             request.get_header("Referer"), "http://a.test:81/x?y")
+
+    def test_added_password_wins_over_one_from_a_redirect(self):
+        b = self.browser()
+        b.add_password("http://a.test/", "u", "p")
+        b.open("http://a.test/other-user")
+        self.assertEqual(self.log[-1], ("a.test/", "u:p"))
+        # without an added password, the one in the redirect is used
+        b = self.browser("e:f")
+        b.open("http://a.test/other-user")
+        self.assertEqual(self.log[-1], ("a.test/", "e:f"))
 
     def test_not_sent_to_proxy(self):
         request = mechanize.Request("http://u:p@a.test/x?y")
