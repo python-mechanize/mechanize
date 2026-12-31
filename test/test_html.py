@@ -346,6 +346,16 @@ class PageEncodingTests(TestCase):
                     root = content_parser(data, transport_encoding=encoding)
                     self.assertEqual(get_title(root), u'\xe9')
 
+    def test_unusable_encoding_in_header(self):
+        # as in browsers, the encoding that the page declares is used instead
+        for encoding in ('foo', 'base64', 'hex', 'rot13', 'zip', 'idna',
+                         'undefined'):
+            with self.subTest(encoding=encoding):
+                root = content_parser(
+                    b'<meta charset="koi8-r"><title>\xc1</title>',
+                    transport_encoding=encoding)
+                self.assertEqual(get_title(root), u'\u0430')
+
     def test_damaged_character_in_undeclared_encoding(self):
         # html5-parser guesses the encoding from the first 50 KB
         text = u'\u65e5\u672c\u8a9e\u306e\u30da\u30fc\u30b8\u3067\u3059\u3002'

@@ -218,6 +218,9 @@ def content_parser(data,
         return parse(data, **kw)
     else:
         if isinstance(data, bytes):
+            # as in browsers, an encoding that cannot be used is ignored
+            if transport_encoding and not can_decode_page(transport_encoding):
+                transport_encoding = None
             # as in browsers, a byte order mark wins over the given encoding
             transport_encoding = (
                 find_bom_encoding(data) or transport_encoding or
@@ -244,6 +247,19 @@ def decode_page(data, encoding):
     else:
         codec = known.codec_info
     return codec.decode(data, 'replace')[0]
+
+
+def can_decode_page(encoding):
+    """Return True if decode_page() can use encoding."""
+    # codecs such as hex and base64 do not decode to text
+    if not (webencodings.lookup(encoding) or is_text_encoding(encoding)):
+        return False
+    try:
+        # idna is a text encoding that cannot replace damaged characters
+        decode_page(b'', encoding)
+    except (LookupError, ValueError):
+        return False
+    return True
 
 
 def can_decode(data, encoding):
