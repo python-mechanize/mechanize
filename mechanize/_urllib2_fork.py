@@ -681,6 +681,12 @@ class HTTPRedirectHandler(BaseHandler):
                 visit=False, method=m if code in (307, 308) else None,
                 timeout=req.timeout)
             new._origin_req = getattr(req, "_origin_req", req)
+            if req.has_header("Referer"):
+                # for Browser. A Refresh header is followed from the page that
+                # has it, so that page is the referrer
+                new._redirect_referrer = (
+                    req.get_full_url()
+                    if code == "refresh" else req.get_header("Referer"))
             if data is not None and req.has_header("Content-type"):
                 new.add_unredirected_header("Content-type",
                                             req.get_header("Content-type"))

@@ -317,13 +317,13 @@ class BrowserTests(TestCase):
         self.assertEqual(req2.get_header("Referer"), url)
         b.open(req2)
         req3 = b.click_link(name="apples")
-        self.assertEqual(req3.get_header("Referer"), url + "?foo=bar")
+        # only the origin, as this is a link to another host
+        self.assertEqual(req3.get_header("Referer"), url)
         # Referer not added when going from https to http URL
         b.add_handler(make_mock_handler()([("https_open", r)]))
         b.open(req3)
         req4 = b.click_link(name="secure")
-        self.assertEqual(
-            req4.get_header("Referer"), "http://example.com/foo/bar.html")
+        self.assertEqual(req4.get_header("Referer"), "http://example.com/")
         b.open(req4)
         req5 = b.click_link(name="apples")
         self.assertTrue(not req5.has_header("Referer"))
@@ -336,7 +336,6 @@ class BrowserTests(TestCase):
         req7 = b.click_link(name="apples")
         self.assertTrue(not req7.has_header("Referer"))
 
-        # XXX Referer added for redirect
 
     def test_referer_after_redirect(self):
         # the Referer is the URL of the page that the link or form is on, not
@@ -377,13 +376,121 @@ class BrowserTests(TestCase):
                     b.click(), b.click_link(text="plain"),
                     b.click_link(text="secure"))]
 
-        page = "http://login.example.org/page?x=1"
-        self.assertEqual(referers(page), [page] * 3)
+        # only the origin is sent to other origins
+        page = "http://www.example.com/page?x=1"
+        self.assertEqual(referers(page), [
+            page, page, "http://www.example.com/"])
         self.assertEqual(referers(page + "#top")[0], page)
+        page = "http://login.example.org/page?token=secret"
+        self.assertEqual(referers(page)[1], "http://login.example.org/")
         # not sent from an https page to an http URL, even if the page was
         # reached from an http one
-        page = "https://login.example.org/page"
-        self.assertEqual(referers(page), [page, None, page])
+        page = "https://www.example.com/page"
+        self.assertEqual(referers(page)[1:], [
+            None, page])
+        # usernames and passwords are never sent
+        self.assertEqual(
+            referers("http://user:pw@WWW.example.com:80/page")[1],
+            "http://www.example.com/page")
+
+        # after back(), and for pages set with set_response() and set_html()
+        referers("http://www.example.com/first")
+        b.open("http://www.example.com/other")
+        b.back()
+        self.assertEqual(
+            b.click_link(text="plain").get_header("Referer"),
+            "http://www.example.com/first")
+        url = "http://www.example.com/set"
+        for set_page in (
+                lambda: b.set_html(html, url),
+                lambda: b.set_response(mechanize.make_response(
+                    html, [("Content-Type", "text/html")], url))):
+            set_page()
+            self.assertEqual(
+                b.click_link(text="plain").get_header("Referer"), url)
+
+    def test_referer_of_redirected_requests(self):
+        class RedirectHandler(mechanize.BaseHandler):
+            handler_order = 100  # before the ones that use the network
+
+            def http_open(self, request):
+                url = request.get_full_url()
+                sent.append(request.get_header("Referer"))
+                if url in redirects:
+                    name, value, code = redirects[url]
+                    return mechanize.make_response(
+                        "", [(name, value)], url, code, "Redirect")
+                return mechanize.make_response(
+                    '<a href="%s">go</a>' % start,
+                    [("Content-Type", "text/html")], url, 200, "OK")
+
+            https_open = http_open
+
+        def to(url):
+            return "Location", url, 302
+
+        page = "http://a.test/dir/page?q=1"
+        origin = "http://a.test/"
+        start = "http://a.test/start"
+        sent, redirects = [], {}
+        b = mechanize.Browser()
+        self.addCleanup(b.close)
+        b.set_handle_robots(False)
+        b.add_handler(RedirectHandler())
+
+        def follow(*chain):
+            redirects.clear()
+            b.open(page)
+            url = start
+            for name, value, code in chain:
+                redirects[url] = name, value, code
+                url = value.partition("url=")[2] or value
+            del sent[:]
+            b.follow_link(text="go")
+            return sent
+
+        # the page stays the referrer, and once only its origin has been sent
+        # that is all that later redirects get
+        self.assertEqual(
+            follow(to("http://a.test/2"), to("http://b.test/3"),
+                   to("http://a.test/4")),
+            [page, page, origin, origin])
+        # an https referrer is not sent to an http URL, nor restored later
+        page = "https://a.test/page"
+        self.assertEqual(
+            follow(to("http://a.test/2"), to("https://a.test/3")),
+            [None, None, None])
+        start = "https://a.test/start"
+        self.assertEqual(
+            follow(to("https://a.test/2"), to("http://a.test/3")),
+            [page, page, None])
+        page, start = "http://a.test/dir/page?q=1", "http://a.test/start"
+        # a Refresh header is followed from the page that has it
+        self.assertEqual(
+            follow(("Refresh", "0; url=http://a.test/2", 200)),
+            [page, start])
+
+        # nothing to keep after .open() with no Referer
+        redirects.clear()
+        redirects[page] = to(start)
+        del sent[:]
+        b.open(page)
+        self.assertEqual(sent, [None, None])
+        # a Referer set by the caller is kept, and cut down
+        for headers in ("headers", "unredirected"):
+            request = mechanize.Request(page)
+            if headers == "headers":
+                request.add_header("Referer", "http://c.test/x")
+            else:
+                request.add_unredirected_header("Referer", "http://c.test/x")
+            redirects[page] = to("http://b.test/")
+            del sent[:]
+            b.open(request)
+            self.assertEqual(sent, ["http://c.test/x", "http://c.test/"])
+        # opening the same request again does not change its Referer
+        del sent[:]
+        b.reload()
+        self.assertEqual(sent, ["http://c.test/x", "http://c.test/"])
 
     def test_form_encoding(self):
         # forms are sent in the encoding the page is read with: the one from

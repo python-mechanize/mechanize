@@ -6,6 +6,13 @@ Unreleased
 	form on a page that was reached by a redirect is now the URL of that
 	page, not the URL that redirected to it. This also applies to a page set
 	with set_response() or set_html()
+	* As in browsers, only the origin of a page, such as
+	http://example.com/, is now sent as Referer to other origins, and
+	usernames and passwords are never sent in it
+	* As in browsers, the requests made to follow redirects now keep the
+	Referer of the redirected request, instead of sending the URL that was
+	first requested. Redirects followed by open_novisit() no longer send the
+	URL of the current page
 	* As in browsers, encodings can now be declared by names that only
 	browsers know, such as x-sjis or windows-949, so pages that were read or
 	sent as UTF-8 may now use the declared encoding

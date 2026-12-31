@@ -36,6 +36,30 @@ class FormNotFoundError(Exception):
     pass
 
 
+def _referrer(source_url, target_url):
+    """Return the Referer that browsers send by default, or None for none.
+
+    This is the strict-origin-when-cross-origin referrer policy.
+
+    """
+    scheme, authority, path, query, _ = _rfc3986.urlsplit(source_url)
+    scheme = (scheme or "").lower()
+    target_scheme = (_rfc3986.urlsplit(target_url)[0] or "").lower()
+    if (scheme not in ("http", "https") or
+            target_scheme not in ("http", "https") or not authority or
+            (scheme == "https" and target_scheme != "https")):
+        return None
+    # never send a username or password
+    authority = authority.rsplit("@", 1)[-1].lower()
+    default_port = ":443" if scheme == "https" else ":80"
+    if authority.endswith(default_port):
+        authority = authority[:-len(default_port)]
+    if not _urllib2_fork._same_origin(source_url, target_url):
+        path, query = "/", None
+    return _rfc3986.urlunsplit(
+        (scheme, authority, path or "/", query, None))
+
+
 def sanepathname2url(path):
     urlpath = pathname2url(path)
     if os.name == "nt" and urlpath.startswith("///"):
@@ -89,9 +113,15 @@ class HTTPRefererProcessor(_urllib2_fork.BaseHandler):
         # Browser.click() / Browser.submit() / Browser.follow_link().
         # Otherwise, it's the user's job to add any Referer header before
         # .open()ing.
-        if hasattr(request, "redirect_dict"):
-            request = self.parent._add_referer_header(
-                request, origin_request=False)
+        source = getattr(request, "_redirect_referrer", None)
+        if source is not None:
+            # as in browsers, a redirect keeps the Referer of the request
+            # that was redirected, cut down as needed for the new URL
+            request.headers.pop("Referer", None)
+            request.unredirected_hdrs.pop("Referer", None)
+            referer = _referrer(source, request.get_full_url())
+            if referer is not None:
+                request.add_unredirected_header("Referer", referer)
         return request
 
     https_request = http_request
@@ -204,29 +234,14 @@ class Browser(UserAgentBase):
         self._set_handler("_referer", handle)
         self._handle_referer = bool(handle)
 
-    def _add_referer_header(self, request, origin_request=True):
-        if self.request is None:
+    def _add_referer_header(self, request):
+        if (not self._handle_referer or self.request is None or
+                self._response is None):
             return request
-        scheme = request.get_type()
-        if scheme not in ["http", "https"]:
-            return request
-        if not origin_request and not self.request.has_header("Referer"):
-            return request
-
-        if origin_request and self._response is not None:
-            # the page may have been reached by redirects, so its URL can
-            # differ from the one that was requested
-            source_url = self._response.geturl()
-        else:
-            source_url = self.request.get_full_url()
-        parts = _rfc3986.urlsplit(source_url)
-        original_scheme = (parts[0] or "").lower()
-
-        if (self._handle_referer and original_scheme in ["http", "https"] and
-                not (original_scheme == "https" and scheme != "https")):
-            # strip URL fragment (RFC 2616 14.36)
-            parts = parts[:-1] + (None, )
-            referer = _rfc3986.urlunsplit(parts)
+        # the page may have been reached by redirects, so its URL can differ
+        # from the one that was requested
+        referer = _referrer(self._response.geturl(), request.get_full_url())
+        if referer is not None:
             request.add_unredirected_header("Referer", referer)
         return request
 
