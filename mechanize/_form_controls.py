@@ -33,9 +33,8 @@ def normalize_line_endings(text):
     return re.sub(r"\r\n|\r|\n", "\r\n", text)
 
 
-# The codecs on the right are closer to what browsers use for the encodings on
-# the left. Those lack characters that people type, such as most Korean
-# syllables.
+# The codecs on the right are closer to what browsers use than the ones on the
+# left, which lack characters that people type, such as most Korean syllables
 _larger_encodings = {
     'big5': 'big5hkscs',
     'gb2312': 'gbk',

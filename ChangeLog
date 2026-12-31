@@ -2,6 +2,12 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, forms encoded in Shift_JIS, EUC-KR, Big5, ISO-8859-9,
+	ISO-8859-11 or TIS-620 are now sent using the larger versions of these
+	encodings, so that characters such as most Korean syllables are no longer
+	sent as character references
+	* As in browsers, C1 control characters are now sent as bytes in forms
+	encoded in windows-1254 or windows-874
 	* As in browsers, a cookie with a Secure attribute is now secure whatever
 	value the attribute has, so "secure=" no longer makes a cookie that is
 	sent over plain HTTP
