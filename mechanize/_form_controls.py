@@ -4,6 +4,7 @@ from __future__ import absolute_import
 
 import codecs
 import copy
+import functools
 import random
 import re
 import warnings
@@ -108,18 +109,20 @@ _ibm_extensions = _find_ibm_extensions()
 _ibm_extensions_pat = re.compile(u'([%s])' % u''.join(_ibm_extensions))
 
 
+@functools.lru_cache(maxsize=4096)
+def _encode_big5_char(char):
+    if char in _big5_overrides:
+        return _big5_overrides[char]
+    encoded = char.encode('big5hkscs', 'xmlcharrefreplace')
+    if len(encoded) == 2 and encoded < b'\xa1':
+        # browsers can read these additions of HKSCS, but don't send them
+        encoded = char.encode('ascii', 'xmlcharrefreplace')
+    return encoded
+
+
 def encode_big5(text):
     """Encode text as Big5 the way browsers do."""
-    ans = []
-    for char in text:
-        encoded = char.encode('big5hkscs', 'xmlcharrefreplace')
-        if char in _big5_overrides:
-            encoded = _big5_overrides[char]
-        elif len(encoded) == 2 and encoded < b'\xa1':
-            # browsers can read these additions of HKSCS, but don't send them
-            encoded = char.encode('ascii', 'xmlcharrefreplace')
-        ans.append(encoded)
-    return b''.join(ans)
+    return b''.join(map(_encode_big5_char, text))
 
 
 def encode_form_value(value, encoding):
