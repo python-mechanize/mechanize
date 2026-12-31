@@ -73,6 +73,9 @@ def encode_form_value(value, encoding):
         # browsers send these two like the ASCII characters that have their
         # place in Shift_JIS
         value = value.replace(u'\xa5', u'\\').replace(u'\u203e', u'~')
+        # Python encodes private use characters in it, browsers don't
+        value = re.sub(u'[\ue000-\ue757\uf8f0-\uf8f3]',
+                       lambda m: u'&#%d;' % ord(m.group()), value)
     if name == 'big5hkscs':
         return encode_big5(value)
     if name == 'gbk':

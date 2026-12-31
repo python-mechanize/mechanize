@@ -489,6 +489,7 @@ class BrowserTests(TestCase):
             ("iso-8859-9", u"\u20ac\u0152\u2019", "q=%80%8C%92"),
             ("iso-8859-11", u"\u20ac\u2013", "q=%80%96"),
             ("tis-620", u"\u20ac\u2013", "q=%80%96"),
+            ("shift_jis", u"\ue000\uf8f0", "q=%26%2357344%3B%26%2363728%3B"),
             # characters that cannot be encoded become character references
             ("iso-8859-1", u"a\u65e5", "q=a%26%2326085%3B"),
             ("windows-1251", u"\xe9", "q=%26%23233%3B"),
