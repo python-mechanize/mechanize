@@ -2051,7 +2051,8 @@ class HTMLForm:
                  labels=None,
                  id_to_labels=None,
                  encoding=None,
-                 base_url=None):
+                 base_url=None,
+                 document_url=None):
         """
         In the usual case, use ParseResponse (or ParseFile) to create new
         HTMLForm objects.
@@ -2063,10 +2064,13 @@ class HTMLForm:
         attrs: dictionary mapping original HTML form attributes to their values
         base_url: base URL of the document containing the form, used to
          resolve relative formaction attributes of submit controls
+        document_url: URL of the document containing the form, used for empty
+         formaction attributes of submit controls
 
         """
         self.action = action
         self.base_url = base_url
+        self.document_url = document_url
         self.method = method
         self.enctype = enctype
         self.form_encoding = encoding or 'utf-8'
@@ -2701,6 +2705,11 @@ class HTMLForm:
                         if base_url:
                             formaction = urljoin(base_url, formaction)
                         self.action = formaction
+                    elif formaction is not None:
+                        # like an empty action, this is the document URL
+                        self.action = (
+                            getattr(self, 'document_url', None) or
+                            getattr(self, 'base_url', None) or self.action)
                     if 'formenctype' in control.attrs:
                         self.enctype = form_enctype(
                             control.attrs['formenctype'])

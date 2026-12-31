@@ -2,6 +2,9 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, spaces around the action of a form are now ignored, and
+	a button with an empty formaction attribute now submits to the URL of the
+	page instead of the action of the form
 	* As in browsers, the Referer sent when following a link or submitting a
 	form on a page that was reached by a redirect is now the URL of that
 	page, not the URL that redirected to it. This also applies to a page set

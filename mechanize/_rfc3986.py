@@ -32,6 +32,8 @@ BAD_URI_CHARS_RE = re.compile(r"[^A-Za-z0-9\-_.~!*'();:@&=+$,/?%#[\]]")
 NON_ASCII_RE = re.compile(u"[^\x00-\x7f]")
 BEYOND_ISO_8859_1_RE = re.compile(u"[^\x00-\xff]")
 TAB_OR_NEWLINE_RE = re.compile(r"[\t\n\r]")
+# Browsers remove these from both ends of a URL
+C0_CONTROLS_AND_SPACE = "".join(map(chr, range(0x21)))
 SCHEME_RE = re.compile(r"([a-zA-Z][a-zA-Z0-9+.\-]*):")
 # Browsers read a backslash as a slash only in URLs with these schemes
 SPECIAL_SCHEMES = frozenset(("http", "https", "ws", "wss", "ftp", "file"))
@@ -44,17 +46,17 @@ EXTRA_SLASHES_RE = re.compile(r"^(\s*(?:[a-zA-Z][a-zA-Z0-9+.\-]*:)?//)/+")
 
 
 def normalize_separators(url, base_url=None):
-    """Read tabs, line breaks and slashes in a URL the way browsers do.
+    """Read spaces, line breaks and slashes in a URL the way browsers do.
 
-    Tabs and line breaks are ignored. A backslash is a slash, except in the
-    query and fragment, and in URLs such as mailto: and javascript:. More than
-    two slashes before a host name are read as two, except in file: URLs. A
-    relative URL has the scheme of base_url, and is taken to be a web URL if
-    base_url is not given. See
+    Spaces around the URL, tabs and line breaks are ignored. A backslash is a
+    slash, except in the query and fragment, and in URLs such as mailto: and
+    javascript:. More than two slashes before a host name are read as two,
+    except in file: URLs. A relative URL has the scheme of base_url, and is
+    taken to be a web URL if base_url is not given. See
     https://url.spec.whatwg.org/#concept-basic-url-parser
     """
-    url = TAB_OR_NEWLINE_RE.sub("", url)
-    scheme = SCHEME_RE.match(url.lstrip()) or SCHEME_RE.match(base_url or "")
+    url = TAB_OR_NEWLINE_RE.sub("", url.strip(C0_CONTROLS_AND_SPACE))
+    scheme = SCHEME_RE.match(url) or SCHEME_RE.match(base_url or "")
     scheme = "http" if scheme is None else scheme.group(1).lower()
     if scheme in SPECIAL_SCHEMES:
         end = re.search(r"[?#]|$", url).start()
