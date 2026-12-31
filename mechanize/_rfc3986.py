@@ -48,11 +48,12 @@ EXTRA_SLASHES_RE = re.compile(r"^(\s*(?:[a-zA-Z][a-zA-Z0-9+.\-]*:)?//)/+")
 def normalize_separators(url, base_url=None):
     """Read spaces, line breaks and slashes in a URL the way browsers do.
 
-    Spaces around the URL, tabs and line breaks are ignored. A backslash is a
-    slash, except in the query and fragment, and in URLs such as mailto: and
-    javascript:. More than two slashes before a host name are read as two,
-    except in file: URLs. A relative URL has the scheme of base_url, and is
-    taken to be a web URL if base_url is not given. See
+    Spaces and control characters around the URL are ignored, as are tabs and
+    line breaks anywhere in it. A backslash is a slash, except in the query and
+    fragment, and in URLs such as mailto: and javascript:. More than two
+    slashes before a host name are read as two, except in file: URLs. A
+    relative URL has the scheme of base_url, and is taken to be a web URL if
+    base_url is not given. See
     https://url.spec.whatwg.org/#concept-basic-url-parser
     """
     url = TAB_OR_NEWLINE_RE.sub("", url.strip(C0_CONTROLS_AND_SPACE))

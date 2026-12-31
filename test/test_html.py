@@ -252,6 +252,12 @@ class BaseURLTests(TestCase):
                                  self.document_url + '?c=')
                 self.assertEqual(
                     br.click(name='d').get_full_url(), br.form.action + '?d=')
+                # controls that are not in a form
+                br = self.browser(
+                    base + '<input type="submit" name="b" formaction="">')
+                self.assertEqual(
+                    br.global_form().click(name='b').get_full_url(),
+                    self.document_url + '?b=')
 
     def test_backslashes_and_line_breaks_in_base(self):
         br = self.browser('<base href="\\a\n\\"><a href="c.html">c</a>')

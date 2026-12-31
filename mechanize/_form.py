@@ -238,7 +238,8 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
     tree_of = {c: p for p in shadow_roots for c in p}
     id_to_labels = defaultdict(lambda: defaultdict(list))
     base_url = resolve_base_url(root, document_url)
-    global_form = HTMLForm(document_url, encoding=encoding, base_url=base_url)
+    global_form = HTMLForm(document_url, encoding=encoding, base_url=base_url,
+                           document_url=document_url)
     label_texts = {}
 
     def label_text_of(label_elem):
