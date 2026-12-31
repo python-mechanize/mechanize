@@ -548,6 +548,18 @@ class BrowserTests(TestCase):
                     b.click().get_full_url(),
                     "http://example.com/s?q=" + quote(title))
 
+            # the title isn't checked, html5lib ignores XML declarations
+            b = mechanize.Browser()
+            b.set_response(mechanize.make_response(
+                b'<?xml version="1.0" encoding="%s"?>' % charset +
+                html % (b"", title), [("Content-Type", "text/html")],
+                "http://example.com/", 200, "OK"))
+            b.select_form(nr=0)
+            b["q"] = text
+            self.assertEqual(
+                b.click().get_full_url(),
+                "http://example.com/s?q=" + quote(title))
+
     def test_accept_charset(self):
         html = b'''<html><body>
 <form action="/s" accept-charset="%s"><input name="q"></form></body></html>'''
