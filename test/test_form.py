@@ -3470,6 +3470,20 @@ class MoreFormTests(unittest.TestCase):  # {{{
         self.assertEqual(form.find_control('region').get_labels(), [])
         self.assertEqual(form.find_control(label='City').name, 'city')
 
+    def test_explicit_label_of_select_labels_its_options(self):
+        form = parse_file(BytesIO('''<form>
+<label for="c">Color <select name="c" id="c"><option>Red</option></select>
+</label>
+<label for="x">Size <select name="s" id="s"><option>Big</option></select>
+</label>
+</form>'''), 'http://example.com/')[0]
+        self.assertEqual(
+            [lbl.text for lbl in form.find_control('c').get('Red').get_labels()],
+            ['Color', 'Red'])
+        self.assertEqual(
+            [lbl.text for lbl in form.find_control('s').get('Big').get_labels()],
+            ['Big'])
+
     def test_label_nested_inline_text(self):
         # explicit label using for=
         form = parse_file(BytesIO('''<form>
