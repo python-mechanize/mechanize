@@ -2,6 +2,9 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, <input type="range"> now always has a number between its
+	min and max that matches its step, and <input type="color"> without a
+	value is black
 	* As in browsers, controls with a dirname attribute now also submit the
 	direction of their text
 	* As in browsers, a hidden control named _charset_ now submits the name of

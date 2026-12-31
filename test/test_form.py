@@ -3880,6 +3880,41 @@ class MoreFormTests(unittest.TestCase):  # {{{
             pairs('<input type="hidden" name="_charset_" dirname="d">'),
             [("_charset_", "UTF-8"), ("d", "ltr")])
 
+    def test_color_and_range_values(self):
+        def value(type, attrs):
+            html = '<form><input type="%s" name="a" %s></form>' % (type, attrs)
+            form, = parse_file(BytesIO(html.encode("ascii")),
+                               "http://example.com/")
+            self.assertEqual(form.click_pairs(), [("a", form["a"])])
+            return form["a"]
+
+        for attrs, expected in [
+                ('', "#000000"), ('value=""', "#000000"),
+                ('value="#FF0a00"', "#ff0a00"), ('value="#abc"', "#aabbcc"),
+                ('value=" #11223344 "', "#112233"), ('value="red"', "red"),
+        ]:
+            self.assertEqual(value("color", attrs), expected, attrs)
+
+        # what browsers send
+        for attrs, expected in [
+                ('', "50"), ('value="x"', "50"), ('value="+5"', "50"),
+                ('value="30"', "30"), ('value="50.0"', "50.0"),
+                ('value="200"', "100"), ('value="-5"', "0"),
+                ('min="10"', "55"), ('max="5"', "3"),
+                ('min="-10" max="-1"', "-5"), ('min="10" max="5"', "10"),
+                ('step="30"', "60"), ('step="0"', "50"),
+                ('value="33" step="10"', "33"),
+                ('value="-35" min="-100" step="10"', "-30"),
+                ('value="150" step="7"', "94"),
+                ('min="0" max="10" step="3" value="10"', "9"),
+                ('min="0" max="1" step="0.1"', "0.5"),
+                ('min="0" max="1" step="0.3" value="1"', "0.9"),
+                ('step="any" max="7"', "3.5"),
+                ('min="0" max="1e-7" step="any"', "5e-8"),
+                ('min="1e21" max="3e21" step="any"', "2e+21"),
+        ]:
+            self.assertEqual(value("RANGE", attrs), expected, attrs)
+
     def test_file_names_are_sent_without_multipart(self):
         for method in ("GET", "POST"):
             html = ('<form method="%s"><input type="file" name="f">'

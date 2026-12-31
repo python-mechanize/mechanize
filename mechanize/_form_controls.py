@@ -4,6 +4,7 @@ from __future__ import absolute_import
 
 import codecs
 import copy
+import decimal
 import functools
 import random
 import re
@@ -756,6 +757,117 @@ class TextControl(ScalarControl):
         if self.type not in self._types_without_dirname:
             pairs = _add_dirname_pair(self, pairs)
         return pairs
+
+
+# ---------------------------------------------------
+_hex_color = re.compile(r'#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\Z')
+
+
+class ColorControl(TextControl):
+    """
+    Covers:
+
+    INPUT/COLOR
+
+    """
+
+    def __init__(self, type, name, attrs, index=None):
+        TextControl.__init__(self, type, name, attrs, index)
+        # as in browsers, a color from the page is sent as #rrggbb, black if
+        # there is none. Other ways of writing colors are left as they are
+        value = self._value.strip(" \t\n\f\r")
+        match = _hex_color.match(value)
+        if match:
+            digits = match.group(1).lower()
+            if len(digits) < 6:
+                digits = "".join(2 * d for d in digits)
+            # without the alpha channel
+            self.__dict__["_value"] = "#" + digits[:6]
+        elif not value:
+            self.__dict__["_value"] = "#000000"
+
+
+# a valid floating-point number of the HTML standard
+_number = re.compile(r'-?([0-9]+|[0-9]*\.[0-9]+)([eE][-+]?[0-9]+)?\Z')
+
+
+def _parse_number(value):
+    if value and _number.match(value):
+        number = float(value)
+        if number not in (float("inf"), float("-inf")):
+            # decimal arithmetic, so that steps such as 0.1 are exact
+            return decimal.Decimal(repr(number))
+
+
+def _format_number(number):
+    """Format number the way JavaScript does."""
+    number = float(number)
+    if number == 0:
+        return "0"
+    exact = decimal.Decimal(repr(number))
+    if -7 < exact.adjusted() < 21:
+        text = "{:f}".format(exact)
+        return text.rstrip("0").rstrip(".") if "." in text else text
+    digits = "".join(map(str, exact.as_tuple().digits)).rstrip("0")
+    if len(digits) > 1:
+        digits = digits[0] + "." + digits[1:]
+    return "%s%se%+d" % ("-" if number < 0 else "", digits, exact.adjusted())
+
+
+def _range_value(attrs):
+    """Return the value of an <input type="range"> with the attributes attrs,
+    as defined by the HTML standard."""
+    low, high = _parse_number(attrs.get("min")), _parse_number(attrs.get("max"))
+    given = _parse_number(attrs.get("value"))
+    minimum = decimal.Decimal(0) if low is None else low
+    maximum = decimal.Decimal(100) if high is None else high
+    value = given
+    if value is None:
+        value = minimum
+        if maximum > minimum:
+            value = (minimum + maximum) / 2
+    if maximum >= minimum:
+        value = min(value, maximum)
+    value = max(value, minimum)
+    step = attrs.get("step") or ""
+    if step.lower() != "any":
+        step = _parse_number(step)
+        if step is None or step <= 0:
+            step = decimal.Decimal(1)
+        base = low if low is not None else given
+        if base is None:
+            base = decimal.Decimal(0)
+
+        def steps(number, rounding):
+            count = ((number - base) / step).to_integral_value(rounding)
+            return base + count * step
+
+        # the nearest step, the larger one if two are as near
+        stepped = steps(value + step / 2, decimal.ROUND_FLOOR)
+        if stepped > maximum:
+            stepped = steps(maximum, decimal.ROUND_FLOOR)
+        if stepped < minimum:
+            stepped = steps(minimum, decimal.ROUND_CEILING)
+        # there may be no step between the minimum and the maximum
+        if minimum <= stepped <= maximum:
+            value = stepped
+    if value == given:
+        return attrs["value"]
+    return _format_number(value)
+
+
+class RangeControl(TextControl):
+    """
+    Covers:
+
+    INPUT/RANGE
+
+    """
+
+    def __init__(self, type, name, attrs, index=None):
+        TextControl.__init__(self, type, name, attrs, index)
+        # as in browsers, there is always a number between min and max
+        self.__dict__["_value"] = _range_value(attrs)
 
 
 # ---------------------------------------------------
@@ -2094,6 +2206,8 @@ class HTMLForm:
         "password": PasswordControl,
         "hidden": HiddenControl,
         "textarea": TextareaControl,
+        "color": ColorControl,
+        "range": RangeControl,
         "file": FileControl,
         "button": IgnoreControl,
         "buttonbutton": IgnoreControl,
