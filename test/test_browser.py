@@ -2051,6 +2051,9 @@ class URLCredentialsTests(TestCase):
                 elif path == "/other-user":
                     code = 302
                     headers.append(("Location", "http://e:f@a.test/"))
+                elif path == "/absolute" and sent == credentials:
+                    code = 302
+                    headers.append(("Location", "http://a.test/"))
                 elif path == "/here":
                     code = 302
                     headers.append(("Location", "/"))
@@ -2181,6 +2184,24 @@ class URLCredentialsTests(TestCase):
         b = self.browser("e:f")
         b.open("http://a.test/other-user")
         self.assertEqual(self.log[-1], ("a.test/", "e:f"))
+
+    def test_remembered(self):
+        for digest in (False, True):
+            with self.subTest(digest=digest):
+                expected = 'Digest username="u"' if digest else "u:p"
+                b = self.browser(expected, digest=digest)
+                # a redirect to an absolute URL, then an absolute link
+                b.open("http://u:p@a.test/absolute")
+                b.open("http://a.test/x")
+                self.assertEqual(self.log[-1], ("a.test/x", expected))
+                for url in ("http://other.test/", "https://a.test:80/"):
+                    del self.log[:]
+                    try:
+                        b.open(mechanize.Request(url))
+                    except mechanize.URLError:
+                        pass  # there is no fake HTTPS server
+                    self.assertEqual(
+                        [sent for _, sent in self.log if sent], [])
 
     def test_not_sent_to_proxy(self):
         request = mechanize.Request("http://u:p@a.test/x?y")

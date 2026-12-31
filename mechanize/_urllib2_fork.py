@@ -987,23 +987,31 @@ class HTTPPasswordMgrWithDefaultRealm(HTTPPasswordMgr):
         return HTTPPasswordMgr.find_user_password(self, None, authuri)
 
 
-def find_user_password(password_mgr, auth_header, realm, uri, req):
+def find_user_password(handler, realm, uri, req):
     """Find what to answer a challenge with.
 
     As in browsers, the user name and password in the URL are only sent when
     the server asks for them, and win over the ones that were added for it,
     unless it was a redirect that put them in the URL.
-    They are never sent to a proxy.
+    They are remembered for the realm on that origin, for later URLs without
+    them. They are never sent to a proxy.
     """
-    if auth_header == 'Authorization':
+    password_mgr = handler.passwd
+    if handler.auth_header == 'Authorization':
+        key = _url_origin(req.get_full_url()), realm
         userinfo = req.get_url_userinfo()
         if userinfo is not None:
-            if getattr(req, '_userinfo_from_redirect', False):
-                added = password_mgr.find_user_password(realm, uri)
-                if added[1] is not None:
-                    return added
             user, password = splitpasswd(userinfo)
-            return unquote(user), unquote(password or '')
+            from_url = unquote(user), unquote(password or '')
+            if not getattr(req, '_userinfo_from_redirect', False):
+                handler._url_passwords[key] = from_url
+                return from_url
+        added = password_mgr.find_user_password(realm, uri)
+        if added[1] is not None:
+            return added
+        if userinfo is not None:
+            return from_url
+        return handler._url_passwords.get(key, added)
     return password_mgr.find_user_password(realm, uri)
 
 
@@ -1031,6 +1039,7 @@ class AbstractBasicAuthHandler:
             password_mgr = HTTPPasswordMgr()
         self.passwd = password_mgr
         self.add_password = self.passwd.add_password
+        self._url_passwords = {}
 
     def http_error_auth_reqed(self, authreq, host, req, headers):
         # host may be an authority (without userinfo) or a URL with an
@@ -1044,8 +1053,7 @@ class AbstractBasicAuthHandler:
                     return self.retry_http_basic_auth(host, req, realm)
 
     def retry_http_basic_auth(self, host, req, realm):
-        user, pw = find_user_password(
-            self.passwd, self.auth_header, realm, host, req)
+        user, pw = find_user_password(self, realm, host, req)
         if pw is not None:
             raw = "%s:%s" % (user, pw)
             auth = str('Basic %s' % base64.b64encode(
@@ -1114,6 +1122,7 @@ class AbstractDigestAuthHandler:
             passwd = HTTPPasswordMgr()
         self.passwd = passwd
         self.add_password = self.passwd.add_password
+        self._url_passwords = {}
         self.retried = 0
         self.nonce_count = 0
         self.last_nonce = None
@@ -1183,8 +1192,7 @@ class AbstractDigestAuthHandler:
         if H is None:
             return None
 
-        user, pw = find_user_password(
-            self.passwd, self.auth_header, realm, req.get_full_url(), req)
+        user, pw = find_user_password(self, realm, req.get_full_url(), req)
         if user is None:
             return None
 

@@ -4,7 +4,11 @@ look that way.
 Unreleased
 	* As in browsers, http and https URLs can now contain a username and
 	password, such as http://user:password@example.com/. They are sent only
-	when the server asks for them. Previously opening such URLs failed
+	when the server asks for them, and are then remembered for that realm of
+	the site. A password added with add_password() wins over one that a
+	redirect put in the URL. The URL, with the password, is still what
+	geturl(), the history and debugging output show. Previously opening such
+	URLs failed
 	* A negative character reference such as &#-1; in a <meta> tag no longer
 	causes all the <meta> headers and the charset of the page to be ignored.
 	A surrogate such as &#xD800; no longer causes its header to be ignored
