@@ -108,6 +108,30 @@ class _AttributeNormalizer:
     def _cookies_for_request(self, request):
         return super()._cookies_for_request(_without_userinfo(request))
 
+    def _cookies_from_attrs_set(self, attrs_set, request):
+        """Return the cookies that are set by these attributes.
+
+        A cookie with an expiry date in the past deletes the one with the same
+        name, domain and path. http.cookiejar only does that for cookies that
+        are in the jar already, not for one that the same response set before.
+
+        """
+        cookies = []
+        for tup in self._normalized_cookie_tuples(attrs_set):
+            cookie = self._cookie_from_cookie_tuple(tup, request)
+            if cookie is not None:
+                cookies.append(cookie)
+                continue
+            name, value, standard, rest = tup
+            if standard.pop("expires", None) is None:
+                continue
+            deleted = self._cookie_from_cookie_tuple(tup, request)
+            if deleted is not None:
+                cookies = [
+                    c for c in cookies if (c.name, c.domain, c.path) !=
+                    (deleted.name, deleted.domain, deleted.path)]
+        return cookies
+
     def _normalized_cookie_tuples(self, attrs_set):
         """Return list of tuples containing normalised cookie information.
 
