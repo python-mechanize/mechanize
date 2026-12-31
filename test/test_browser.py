@@ -14,7 +14,8 @@ import mechanize._response
 import mechanize._testcase
 from mechanize._gzip import HTTPGzipProcessor, compress_readable_output
 from mechanize.polyglot import (HTTPConnection, addinfourl, codepoint_to_chr,
-                                create_response_info, iteritems, unicode_type)
+                                create_response_info, iteritems, quote,
+                                unicode_type)
 
 em_dash = codepoint_to_chr(0x2014)
 
@@ -511,6 +512,39 @@ class BrowserTests(TestCase):
             b["q"] = value
             self.assertEqual(
                 b.click().get_full_url(), "http://example.com/s?" + query)
+
+    def test_encoding_names_that_only_browsers_know(self):
+        html = b"""<html><head>%s<title>%s</title></head><body>
+<form action="/s"><input name="q"></form></body></html>"""
+        for name, encoding, text in [
+            ("x-sjis", "shift_jis", u"\u65e5\u672c"),
+            ("X-EUC-JP", "euc_jp", u"\u65e5\u672c"),
+            ("x-gbk", "gbk", u"\u4e2d\u6587"),
+            ("windows-949", "euc_kr", u"\ud55c\uad6d"),
+            ("x-cp1251", "cp1251", u"\u0434\u0430"),
+            ("iso88592", "iso8859-2", u"\u0159\u010d"),
+            ("unicode-1-1-utf-8", "utf-8", u"\u65e5"),
+        ]:
+            title = text.encode(encoding)
+            charset = name.encode("ascii")
+            for content_type, meta in [
+                ("text/html; charset=" + name, b""),
+                ("text/html", b'<meta charset="%s">' % charset),
+                ("text/html", b'<meta http-equiv="content-type" '
+                              b'content="text/html; charset=%s">' % charset),
+            ]:
+                response = mechanize.make_response(
+                    html % (meta, title), [("Content-Type", content_type)],
+                    "http://example.com/", 200, "OK")
+                b = mechanize.Browser()
+                b.set_response(mechanize.HTTPEquivProcessor().http_response(
+                    mechanize.Request("http://example.com/"), response))
+                self.assertEqual(b.title(), text)
+                b.select_form(nr=0)
+                b["q"] = text
+                self.assertEqual(
+                    b.click().get_full_url(),
+                    "http://example.com/s?q=" + quote(title))
 
     def test_accept_charset(self):
         html = b'''<html><body>
