@@ -492,6 +492,35 @@ class BrowserTests(TestCase):
         b.reload()
         self.assertEqual(sent, ["http://c.test/x", "http://c.test/"])
 
+    def test_set_cookie_uses_url_of_page(self):
+        class RedirectHandler(mechanize.BaseHandler):
+            handler_order = 100  # before the ones that use the network
+
+            def http_open(self, request):
+                url = request.get_full_url()
+                if url == "http://www.example.com/":
+                    return mechanize.make_response(
+                        "", [("Location", "http://other.test/")], url, 302,
+                        "Found")
+                return mechanize.make_response(
+                    "", [("Content-Type", "text/html")], url, 200, "OK")
+
+        b = mechanize.Browser()
+        self.addCleanup(b.close)
+        b.set_handle_robots(False)
+        b.add_handler(RedirectHandler())
+        b.open("http://www.example.com/")
+        b.set_cookie("a=1")
+        self.assertEqual(
+            [(c.name, c.domain) for c in b.cookiejar], [("a", "other.test")])
+        # also for a page that was not opened
+        b = mechanize.Browser()
+        self.addCleanup(b.close)
+        b.set_html("", "http://set.test/")
+        b.set_cookie("b=2")
+        self.assertEqual(
+            [(c.name, c.domain) for c in b.cookiejar], [("b", "set.test")])
+
     def test_form_encoding(self):
         # forms are sent in the encoding the page is read with: the one from
         # the HTTP header wins over the one that the page declares

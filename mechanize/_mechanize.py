@@ -480,9 +480,10 @@ class Browser(UserAgentBase):
         JavaScript, VBScript, etc.
 
         The cookie is added in the same way as if it had arrived with the
-        current response, as a result of the current request.  This means that,
-        for example, if it is not appropriate to set the cookie based on the
-        current request, no cookie will be set.
+        current response, from the URL of that response, which after a redirect
+        is not the URL that was requested.  This means that, for example, if it
+        is not appropriate to set the cookie based on that URL, no cookie will
+        be set.
 
         The cookie will be returned automatically with subsequent responses
         made by the Browser instance whenever that's appropriate.
@@ -504,14 +505,17 @@ class Browser(UserAgentBase):
         """
         if self._response is None:
             raise BrowserStateError("not viewing any document")
-        if self.request.get_type() not in ["http", "https"]:
+        url = self._response.geturl()
+        # a response made without a URL only has the request to go by
+        request = self.request if url is None else self.request_class(url)
+        if request is None or request.get_type() not in ["http", "https"]:
             raise BrowserStateError("can't set cookie for non-HTTP/HTTPS "
                                     "transactions")
         cookiejar = self._ua_handlers["_cookies"].cookiejar
         response = self.response()  # copy
         headers = response.info()
         headers["Set-cookie"] = cookie_string
-        cookiejar.extract_cookies(response, self.request)
+        cookiejar.extract_cookies(response, request)
 
     def set_simple_cookie(self, name, value, domain, path='/'):
         '''
