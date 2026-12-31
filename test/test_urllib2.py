@@ -1693,6 +1693,31 @@ class HandlerTests(mechanize._testcase.TestCase):
             self.assertEqual(o.req.get_method(), "GET")
             self.assertFalse(o.req.has_data())
 
+    def test_redirect_dropping_the_body_drops_its_headers(self):
+        h = HTTPRedirectHandler()
+        o = h.parent = MockOpener()
+        for code in 301, 302, 303:
+            req = Request("http://example.com/a", b"some=data", headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Content-Length": "9",
+                "Content-Encoding": "gzip",
+                "X-Test": "kept",
+            })
+            h.http_error_302(req, MockFile(), code, "Blah",
+                             http_message({"location": "/b"}))
+            self.assertEqual(o.req.get_method(), "GET")
+            self.assertFalse(o.req.has_data())
+            for name in "Content-Type", "Content-Length", "Content-Encoding":
+                self.assertFalse(o.req.has_header(name), (code, name))
+            self.assertEqual(o.req.get_header("X-test"), "kept")
+        # 307 keeps the body, so its headers are kept too
+        req = Request("http://example.com/a", b"some=data", headers={
+            "Content-Type": "text/plain", "Content-Length": "9"})
+        h.http_error_302(req, MockFile(), 307, "Blah",
+                         http_message({"location": "/b"}))
+        self.assertEqual(o.req.get_header("Content-type"), "text/plain")
+        self.assertEqual(o.req.get_header("Content-length"), "9")
+
     def test_307_resends_body_across_hops_and_origins(self):
         h = HTTPRedirectHandler()
         o = h.parent = MockOpener()
