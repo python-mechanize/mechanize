@@ -192,7 +192,9 @@ class HTTPRobotRulesProcessor(BaseHandler):
             except AttributeError:
                 debug("%r instance does not support set_opener" %
                       self.rfp.__class__)
-            self.rfp.set_url(scheme + "://" + host + "/robots.txt")
+            userinfo = request.get_url_userinfo()
+            self.rfp.set_url("%s://%s%s/robots.txt" % (
+                scheme, "" if userinfo is None else userinfo + "@", host))
             self.rfp.set_timeout(request.timeout)
             self.rfp.read()
             self._host = host
