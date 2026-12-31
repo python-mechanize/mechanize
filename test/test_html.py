@@ -312,6 +312,22 @@ class PageEncodingTests(TestCase):
                     br = self.browser(title.encode(codec), encoding, how)
                     self.assertEqual(br.title(), title)
 
+    def test_python_names_in_header(self):
+        # names that Python knows and browsers don't
+        for name, codec, title in (
+                ('CP874', 'cp874', u'\u0e44\u0e17'),
+                ('CP932', 'cp932', u'\u65e5\u672c'),
+                ('windows_1251', 'cp1251', u'\u0434\u0430'),
+                ('EUC_JP', 'euc_jp', u'\u65e5\u672c'),
+                ('ujis', 'euc_jp', u'\u65e5\u672c'),
+                ('euckr', 'euc_kr', u'\ud55c\uad6d'),
+                ('uhc', 'cp949', u'\ud55c\uad6d'),
+                ('latin_1', 'cp1252', u'caf\xe9'),
+                ('mac_roman', 'mac-roman', u'caf\xe9')):
+            with self.subTest(name=name):
+                br = self.browser(title.encode(codec), name, 'header')
+                self.assertEqual(br.title(), title)
+
     def test_damaged_characters(self):
         # as in browsers, the rest of the page can still be read
         for encoding, damaged in (

@@ -114,6 +114,22 @@ def find_text_encoding(name):
                 return name
 
 
+def find_browser_name(encoding):
+    """Return the name that browsers have for encoding, or encoding itself if
+    there is none."""
+    if webencodings.lookup(encoding) is None:
+        # Python knows more spellings than browsers, for example ujis
+        try:
+            codec = codecs.lookup(encoding).name
+        except (LookupError, ValueError):
+            return encoding
+        for name in (_browser_names.get(codec), codec,
+                     codec.replace('_', '-')):
+            if name and webencodings.lookup(name):
+                return name
+    return encoding
+
+
 def find_bom_encoding(raw):
     for bom, encoding in (
         (codecs.BOM_UTF8, 'utf-8'),
@@ -230,8 +246,8 @@ def content_parser(data,
         if isinstance(data, bytes):
             if transport_encoding:
                 # html5lib only knows the names that browsers know
-                kw['transport_encoding'] = _browser_names.get(
-                    transport_encoding, transport_encoding)
+                kw['transport_encoding'] = find_browser_name(
+                    transport_encoding)
             # html5lib otherwise assumes windows-1252, but keep that for data
             # that is not valid in the default encoding
             if can_decode(data, default_encoding):
