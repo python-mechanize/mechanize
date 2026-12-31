@@ -143,6 +143,7 @@ def request_host(request):
     if host == "":
         host = request.get_header("Host", "")
 
+    host = splituser(host)[1]
     # remove port, if present
     host = _cut_port_re.sub("", host, 1)
     return host.lower()
@@ -187,7 +188,8 @@ def normalize_url(url):
     except ValueError:
         # 3.16+ urlparse() rejects non-integer ports; keep the URL as-is
         return url
-    netloc = parsed.netloc
+    userinfo, netloc = splituser(parsed.netloc) if not isinstance(
+        parsed.netloc, bytes) else (None, parsed.netloc)
     if not isinstance(netloc, bytes) and netloc:
         def safe_encode(label):
             try:
@@ -195,6 +197,9 @@ def normalize_url(url):
             except ValueError:
                 return label.encode('ascii', 'replace').decode('ascii')
         netloc = u'.'.join(map(safe_encode, netloc.split(u'.')))
+    if userinfo is not None:
+        netloc = fix_invalid_bytes_in_url_component(
+            userinfo, USERINFO_CHARS) + '@' + netloc
 
     return urlunparse(parsed._replace(
         path=fix_invalid_bytes_in_url_component(parsed.path), netloc=netloc,
@@ -283,8 +288,30 @@ class Request:
         if self.host is None:
             self.host, self.__r_host = splithost(self.__r_type)
             if self.host:
+                if self.get_type() in ('http', 'https'):
+                    self.host = splituser(self.host)[1]
                 self.host = unquote(self.host)
         return self.host
+
+    def get_url_userinfo(self):
+        ''' The user:password part of an HTTP(S) URL, still percent-encoded,
+        or None if it has none '''
+        scheme, authority = _rfc3986.urlsplit(self.__original)[:2]
+        if not authority or scheme.lower() not in ('http', 'https'):
+            return None
+        userinfo = splituser(authority)[0]
+        return None if userinfo in ('', ':') else userinfo
+
+    def without_url_userinfo(self):
+        ''' This request, or a copy of it if its URL has a username or
+        password, which are then left out of the URL '''
+        parts = list(_rfc3986.urlsplit(self.__original))
+        if not parts[1] or '@' not in parts[1]:
+            return self
+        ans = copy.copy(self)
+        parts[1] = splituser(parts[1])[1]
+        ans.__original = _rfc3986.urlunsplit(parts)
+        return ans
 
     def get_selector(self):
         scheme, authority, path, query, fragment = _rfc3986.urlsplit(
@@ -292,6 +319,9 @@ class Request:
         if path == "":
             path = "/"  # RFC 2616, section 3.2.2
         fragment = None  # RFC 3986, section 3.5
+        if authority and scheme and scheme.lower() in ('http', 'https'):
+            # this is sent to a proxy, do not send the password along
+            authority = splituser(authority)[1]
         return _rfc3986.urlunsplit([scheme, authority, path, query, fragment])
 
     def set_proxy(self, host, type):
@@ -900,7 +930,7 @@ class HTTPPasswordMgr:
         if parts[1]:
             # URI
             scheme = parts[0]
-            authority = parts[1]
+            authority = splituser(parts[1])[1]
             # "/foo/../bar" is not below "/foo"
             path = _rfc3986.remove_dot_segments(
                 re.sub('(?i)%2e', '.', parts[2])) or '/'
@@ -950,6 +980,21 @@ class HTTPPasswordMgrWithDefaultRealm(HTTPPasswordMgr):
         return HTTPPasswordMgr.find_user_password(self, None, authuri)
 
 
+def find_user_password(password_mgr, auth_header, realm, uri, req):
+    """Find what to answer a challenge with.
+
+    As in browsers, the user name and password in the URL are only sent when
+    the server asks for them, and win over the ones that were added for it.
+    They are never sent to a proxy.
+    """
+    if auth_header == 'Authorization':
+        userinfo = req.get_url_userinfo()
+        if userinfo is not None:
+            user, password = splitpasswd(userinfo)
+            return unquote(user), unquote(password or '')
+    return password_mgr.find_user_password(realm, uri)
+
+
 class AbstractBasicAuthHandler:
 
     # allow for double- and single-quoted realm values
@@ -987,7 +1032,8 @@ class AbstractBasicAuthHandler:
                     return self.retry_http_basic_auth(host, req, realm)
 
     def retry_http_basic_auth(self, host, req, realm):
-        user, pw = self.passwd.find_user_password(realm, host)
+        user, pw = find_user_password(
+            self.passwd, self.auth_header, realm, host, req)
         if pw is not None:
             raw = "%s:%s" % (user, pw)
             auth = str('Basic %s' % base64.b64encode(
@@ -1125,7 +1171,8 @@ class AbstractDigestAuthHandler:
         if H is None:
             return None
 
-        user, pw = self.passwd.find_user_password(realm, req.get_full_url())
+        user, pw = find_user_password(
+            self.passwd, self.auth_header, realm, req.get_full_url(), req)
         if user is None:
             return None
 

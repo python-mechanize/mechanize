@@ -86,12 +86,27 @@ class _SetCookieHeaders:
         return values
 
 
+def _without_userinfo(request):
+    # http.cookiejar takes a username and password in the URL for a part of
+    # the host name
+    func = getattr(request, 'without_url_userinfo', None)
+    return request if func is None else func()
+
+
 class _AttributeNormalizer:
     """Reading of cookie attributes, shared by all the cookie jars"""
 
     def make_cookies(self, response, request):
         """Return sequence of Cookie objects extracted from response object."""
-        return super().make_cookies(_SetCookieHeaders(response), request)
+        return super().make_cookies(
+            _SetCookieHeaders(response), _without_userinfo(request))
+
+    def extract_cookies(self, response, request):
+        """Extract cookies from response, where allowable given the request."""
+        super().extract_cookies(response, _without_userinfo(request))
+
+    def _cookies_for_request(self, request):
+        return super()._cookies_for_request(_without_userinfo(request))
 
     def _normalized_cookie_tuples(self, attrs_set):
         """Return list of tuples containing normalised cookie information.

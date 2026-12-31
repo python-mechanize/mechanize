@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 """Tests for mechanize.Browser."""
 
+import base64
 import copy
 import gzip
 import os
@@ -2018,6 +2019,172 @@ class HttplibTests(mechanize._testcase.TestCase):
                 return True
         br.select_form(predicate=has_a)
         self.assertEqual(str(br.form.find_control(name="a").value), 'b')
+
+
+class URLCredentialsTests(TestCase):
+
+    def browser(self, credentials="u:p", digest=False):
+        log = self.log = []
+
+        class Server(mechanize.BaseHandler):
+            handler_order = 100  # before the ones that use the network
+
+            def http_open(self, request):
+                url = request.get_full_url()
+                host = request.get_host()
+                path = request.get_selector()
+                auth = request.get_header("Authorization")
+                sent = None
+                if auth is not None and digest:
+                    sent = auth.partition(",")[0]
+                elif auth is not None:
+                    sent = base64.b64decode(
+                        auth.partition(" ")[2]).decode("utf-8")
+                log.append((host + path, sent))
+                headers = [("Content-Type", "text/html")]
+                body, code = '<a href="next">x</a>', 200
+                if path == "/robots.txt":
+                    body = ""
+                if path == "/away":
+                    code = 302
+                    headers.append(("Location", "http://other.test/"))
+                elif path == "/here":
+                    code = 302
+                    headers.append(("Location", "/"))
+                elif path != "/open" and sent != credentials:
+                    code = 401
+                    headers.append((
+                        "WWW-Authenticate",
+                        'Digest realm="r", nonce="n"' if digest else
+                        'Basic realm="r"'))
+                else:
+                    headers.append(("Set-Cookie", "a=1"))
+                return mechanize.make_response(body, headers, url, code, "")
+
+        b = mechanize.Browser()
+        self.addCleanup(b.close)
+        b.set_handle_robots(False)
+        b.add_handler(Server())
+        return b
+
+    def test_sent_only_when_asked_for(self):
+        b = self.browser()
+        b.open("http://u:p@a.test/open")
+        self.assertEqual(self.log, [("a.test/open", None)])
+        # relative URLs keep them
+        b.follow_link(nr=0)
+        self.assertEqual(
+            self.log[1:], [("a.test/next", None), ("a.test/next", "u:p")])
+
+    def test_cookies(self):
+        for jar in (mechanize.CookieJar(), mechanize.LWPCookieJar(),
+                    mechanize.MozillaCookieJar()):
+            with self.subTest(jar=jar.__class__.__name__):
+                b = self.browser()
+                b.set_cookiejar(jar)
+                b.open("http://u:p@a.test:81/")
+                b.set_cookie("b=2")
+                self.assertEqual(
+                    sorted((c.name, c.domain) for c in jar),
+                    [("a", "a.test"), ("b", "a.test")])
+                for url in ("http://a.test:81/x", "http://u:p@a.test:81/x"):
+                    request = mechanize.Request(url)
+                    jar.add_cookie_header(request)
+                    self.assertEqual(request.get_header("Cookie"), "a=1; b=2")
+                    self.assertEqual(request.get_full_url(), url)
+
+    def test_values(self):
+        for userinfo, expected in [
+                ("u:p", "u:p"),
+                ("us%40r:p%3Aw%2F", "us@r:p:w/"),
+                ("u:p:w", "u:p:w"),
+                ("u@x:p", "u@x:p"),
+                ("u", "u:"),
+                (":p", ":p"),
+                (u"\xfc:p", u"\xfc:p"),
+        ]:
+            with self.subTest(userinfo=userinfo):
+                b = self.browser(expected)
+                b.open(u"http://%s@a.test:81/" % userinfo)
+                self.assertEqual(
+                    self.log, [("a.test:81/", None), ("a.test:81/", expected)])
+        for userinfo in ("", ":"):
+            with self.subTest(userinfo=userinfo):
+                b = self.browser()
+                self.assertRaises(
+                    mechanize.HTTPError, b.open, "http://%s@a.test/" % userinfo)
+                self.assertEqual(self.log, [("a.test/", None)])
+
+    def test_wrong_password(self):
+        b = self.browser()
+        self.assertRaises(
+            mechanize.HTTPError, b.open, "http://u:wrong@a.test/")
+        self.assertEqual(
+            self.log, [("a.test/", None), ("a.test/", "u:wrong")])
+
+    def test_win_over_added_password(self):
+        b = self.browser()
+        b.add_password("http://a.test/", "x", "y")
+        b.open("http://u:p@a.test/")
+        self.assertEqual(self.log[1:], [("a.test/", "u:p")])
+        # an added password is found for a URL with an empty user name
+        b = self.browser()
+        b.add_password("http://a.test/", "u", "p")
+        b.open("http://@a.test/")
+        self.assertEqual(self.log[1:], [("a.test/", "u:p")])
+
+    def test_redirects(self):
+        b = self.browser()
+        self.assertRaises(
+            mechanize.HTTPError, b.open, "http://u:p@a.test/away")
+        self.assertEqual(
+            self.log, [("a.test/away", None), ("other.test/", None)])
+        b = self.browser()
+        b.open("http://u:p@a.test/here")
+        self.assertEqual(self.log, [
+            ("a.test/here", None), ("a.test/", None), ("a.test/", "u:p")])
+
+    def test_digest(self):
+        b = self.browser('Digest username="us@r"', digest=True)
+        b.open("http://us%40r:p@a.test/")
+        self.assertEqual(self.log, [
+            ("a.test/", None), ("a.test/", 'Digest username="us@r"')])
+
+    def test_robots_txt(self):
+        b = self.browser()
+        b.set_handle_robots(True)
+        b.open("http://u:p@a.test/")
+        self.assertEqual(self.log, [
+            ("a.test/robots.txt", None), ("a.test/robots.txt", "u:p"),
+            ("a.test/", None), ("a.test/", "u:p")])
+
+    def test_not_sent_to_proxy(self):
+        request = mechanize.Request("http://u:p@a.test/x?y")
+        request.set_proxy("proxy.test:3128", "http")
+        self.assertEqual(request.get_host(), "proxy.test:3128")
+        self.assertEqual(request.get_selector(), "http://a.test/x?y")
+        self.assertTrue(request.has_proxy())
+        request = mechanize.Request("https://u:p@a.test/x")
+        request.set_proxy("proxy.test:3128", "http")
+        self.assertEqual(request._tunnel_host, "a.test")
+
+        class ProxyServer(mechanize.BaseHandler):
+            handler_order = 100
+            auth = []
+
+            def http_open(self, request):
+                self.auth.append(request.get_header("Proxy-Authorization"))
+                return mechanize.make_response(
+                    "", [("Proxy-Authenticate", 'Basic realm="r"'),
+                         ("Proxy-Authenticate", 'Digest realm="r", nonce="n"')],
+                    request.get_full_url(), 407, "")
+
+        b = mechanize.Browser()
+        self.addCleanup(b.close)
+        b.set_handle_robots(False)
+        b.add_handler(ProxyServer())
+        self.assertRaises(mechanize.HTTPError, b.open, "http://u:p@a.test/")
+        self.assertEqual(ProxyServer.auth, [None])
 
 
 if __name__ == "__main__":
