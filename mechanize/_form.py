@@ -210,7 +210,7 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
         request_class = Request
     forms, labels = [], []
     form_elems = []
-    form_id_map = {}
+    first_by_id = {}
     # Template contents are not part of the document until instantiated, except
     # for declarative shadow roots, which users see and can submit
     shadow_roots = set()
@@ -258,11 +258,12 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
                 fieldsets_with_legend.add(parent)
             else:
                 fieldset_disabled.add(e)
+        # The first element with this id wins, even when it isn't a form.
+        element_id = e.get('id')
+        if element_id:
+            first_by_id.setdefault((tree, element_id), e)
         if q == 'form':
             form_elems.append(e)
-            fid = e.get('id')
-            if fid:
-                form_id_map[tree, fid] = e
         elif q == 'label':
             for_id = e.get('for')
             if for_id is not None:
@@ -326,7 +327,7 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
             if fid is None:
                 form_elem = parent_of(elem, 'form')
             else:
-                form_elem = form_id_map.get((tree_of.get(elem), fid))
+                form_elem = first_by_id.get((tree_of.get(elem), fid))
             form = forms_map.get(form_elem, global_form)
             if q != 'option' and elem in fieldset_disabled:
                 # Controls read their disabled state from attrs, so it shows
