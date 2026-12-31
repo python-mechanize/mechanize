@@ -3497,6 +3497,28 @@ class MoreFormTests(unittest.TestCase):  # {{{
             self.assertEqual(
                 [lbl.text for lbl in control.get_labels()], [text])
 
+    def test_label_for_duplicate_id(self):
+        form = parse_file(BytesIO('''<form>
+<div id="d"></div><input type="hidden" name="hidden" id="d">
+<input name="first" id="d">
+<label for="d">Text <input name="second" id="d"></label>
+<input type="checkbox" name="check" id="d">
+<label for="d">Select <select name="select" id="d"><option>o</option></select>
+</label>
+</form>'''), 'http://example.com/')[0]
+        self.assertEqual(form.find_control(label='Text').name, 'first')
+        self.assertEqual(
+            [lbl.text for lbl in form.find_control('first').get_labels()],
+            ['Text', 'Select'])
+        for control in (
+                form.find_control('second'),
+                form.find_control('check').items[0],
+                form.find_control('select')):
+            self.assertEqual(control.get_labels(), [])
+        self.assertEqual(
+            [lbl.text for lbl in
+             form.find_control('select').items[0].get_labels()], ['o'])
+
     def test_label_nested_inline_text(self):
         # explicit label using for=
         form = parse_file(BytesIO('''<form>

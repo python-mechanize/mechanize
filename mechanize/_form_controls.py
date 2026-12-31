@@ -580,7 +580,7 @@ class Control:
         res = []
         if self._label:
             res.append(self._label)
-        if self.id:
+        if self.id and '__duplicate_id' not in self.attrs:
             res.extend(self._form._id_to_labels.get(self.id, ()))
         return res
 
@@ -885,7 +885,7 @@ class Item:
         """
         res = []
         res.extend(self._labels)
-        if self.id:
+        if self.id and '__duplicate_id' not in self.attrs:
             res.extend(self._control._form._id_to_labels.get(self.id, ()))
         return res
 

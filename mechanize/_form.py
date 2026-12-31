@@ -197,6 +197,11 @@ def parse_option(elem, parent_of, label_text_of, attrs_map):
     if sel is None:
         raise SkipControl()
     attrs['__select'] = sel = attrs_map[sel]['__select']
+    label_elem = parent_of(elem, 'label')
+    if ('__duplicate_id' in sel and label_elem is not None and
+            label_elem.get('for') is not None):
+        # The label refers to an earlier control with the id of this <select>
+        attrs.pop('__label', None)
     return 'select', sel.get('name'), attrs
 
 
@@ -319,6 +324,14 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
         'textarea': parse_textarea,
         'select': parse_select,
     }
+    # As in browsers, a label refers to only one of the controls that share an
+    # id, the first one that is not hidden
+    id_owners = {}
+    for elem in all_elems:
+        q = elem.tag.lower()
+        if q in control_names and q != 'option' and not (
+                q == 'input' and elem.get('type', '').lower() == 'hidden'):
+            id_owners.setdefault((tree_of.get(elem), elem.get('id')), elem)
 
     for i, elem in enumerate(all_elems):
         q = elem.tag.lower()
@@ -346,6 +359,10 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
                 control_attrs = attrs['__select'] if q == 'select' else attrs
                 control_attrs.setdefault('disabled', 'disabled')
             attrs_map[elem] = attrs
+            key = tree_of.get(elem), elem.get('id')
+            if q != 'option' and id_owners.get(key, elem) is not elem:
+                control_attrs = attrs['__select'] if q == 'select' else attrs
+                control_attrs['__duplicate_id'] = True
             form.new_control(
                 control_type,
                 control_name,

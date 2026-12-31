@@ -6,6 +6,8 @@ Unreleased
 	controls inside it other than the one the attribute refers to
 	* get_labels() no longer returns a <label> twice when it both contains a
 	control and refers to it with its for attribute
+	* When controls share an id, a <label> referring to it now labels only
+	the first of them that is not hidden, instead of all of them
 	* As in browsers, the Referer sent when following a link or submitting a
 	form on a page that was reached by a redirect is now the URL of that
 	page, not the URL that redirected to it. This also applies to a page set
