@@ -188,8 +188,9 @@ def normalize_url(url):
     except ValueError:
         # 3.16+ urlparse() rejects non-integer ports; keep the URL as-is
         return url
-    userinfo, netloc = splituser(parsed.netloc) if not isinstance(
-        parsed.netloc, bytes) else (None, parsed.netloc)
+    userinfo, netloc = None, parsed.netloc
+    if not isinstance(netloc, bytes):
+        userinfo, netloc = splituser(netloc)
     if not isinstance(netloc, bytes) and netloc:
         def safe_encode(label):
             try:
@@ -932,7 +933,7 @@ class HTTPPasswordMgr:
 
     def reduce_uri(self, uri, default_port=True):
         """Accept authority or URI and extract only the authority and path."""
-        # note HTTP URLs do not have a userinfo component
+        # any username and password in the URL are not a part of the authority
         parts = urlsplit(uri)
         if parts[1]:
             # URI
@@ -1092,9 +1093,7 @@ class ProxyBasicAuthHandler(AbstractBasicAuthHandler, BaseHandler):
 
     def http_error_407(self, req, fp, code, msg, headers):
         # http_error_auth_reqed requires that there is no userinfo component in
-        # authority.  Assume there isn't one, since urllib2 does not (and
-        # should not, RFC 3986 s. 3.2.1) support requests for URLs containing
-        # userinfo.
+        # authority, set_proxy() is given none
         authority = req.get_host()
         return self.http_error_auth_reqed('proxy-authenticate',
                                           authority, req, headers)
