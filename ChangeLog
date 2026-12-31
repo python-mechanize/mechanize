@@ -2,6 +2,8 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* With Python 3.16, encoding names that Python only knows from the C
+	library's iconv, such as unicode, are now treated as browsers do
 	* As in browsers, spaces around the action of a form are now ignored, and
 	a button with an empty formaction attribute now submits to the URL of the
 	page instead of the action of the form

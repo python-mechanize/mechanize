@@ -92,12 +92,27 @@ def compress_whitespace(text):
     return re.sub(r'\s+', ' ', text or '').strip()
 
 
+def lookup_codec(name):
+    """Like codecs.lookup(), without the codecs that Python gets from iconv.
+
+    Python 3.16 has them for any name that the C library knows, which differs
+    between systems, and for names such as unicode they are not what browsers
+    mean.
+    """
+    codec = codecs.lookup(name)
+    module = getattr(codec.incrementaldecoder, '__module__', None)
+    if module == 'encodings._iconv_codecs':
+        raise LookupError('unknown encoding: ' + name)
+    return codec
+
+
 def is_text_encoding(name):
     """Return True if name is a codec that can be used to encode text."""
     try:
         # the undefined codec is a text encoding that always fails
+        codec = lookup_codec(name)
         u''.encode(name)
-        return getattr(codecs.lookup(name), '_is_text_encoding', True)
+        return getattr(codec, '_is_text_encoding', True)
     except (LookupError, ValueError):
         return False
 
@@ -120,7 +135,7 @@ def find_browser_name(encoding):
     if webencodings.lookup(encoding) is None:
         # Python knows more spellings than browsers, for example ujis
         try:
-            codec = codecs.lookup(encoding).name
+            codec = lookup_codec(encoding).name
         except (LookupError, ValueError):
             return encoding
         for name in (_browser_names.get(codec), codec,
@@ -280,7 +295,7 @@ def decode_page(data, encoding):
     known = webencodings.lookup(encoding)
     if known is None or known.name == 'replacement':
         # browsers don't read pages in these encodings at all
-        codec = codecs.lookup(encoding)
+        codec = lookup_codec(encoding)
     else:
         codec = known.codec_info
     return codec.decode(data, 'replace')[0]
