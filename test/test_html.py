@@ -338,6 +338,14 @@ class PageEncodingTests(TestCase):
             b'\xef\xbb\xbf<meta charset="shift_jis"><title>\xc3\xa9</title>')
         self.assertEqual(get_title(root), u'\xe9')
 
+    def test_byte_order_mark_and_transport_encoding(self):
+        for codec in 'utf-8', 'utf-16-le', 'utf-16-be':
+            data = u'\ufeff<title>\xe9</title>'.encode(codec)
+            for encoding in 'utf-8', 'utf-16', 'iso-8859-1':
+                with self.subTest(codec=codec, encoding=encoding):
+                    root = content_parser(data, transport_encoding=encoding)
+                    self.assertEqual(get_title(root), u'\xe9')
+
     def test_damaged_character_in_undeclared_encoding(self):
         # html5-parser guesses the encoding from the first 50 KB
         text = u'\u65e5\u672c\u8a9e\u306e\u30da\u30fc\u30b8\u3067\u3059\u3002'

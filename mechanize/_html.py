@@ -218,8 +218,9 @@ def content_parser(data,
         return parse(data, **kw)
     else:
         if isinstance(data, bytes):
+            # as in browsers, a byte order mark wins over the given encoding
             transport_encoding = (
-                transport_encoding or find_bom_encoding(data) or
+                find_bom_encoding(data) or transport_encoding or
                 check_for_meta_charset(data) or detect_encoding(data) or
                 default_encoding)
             # html5-parser reads these without decoding them first
