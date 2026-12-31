@@ -217,6 +217,42 @@ class BaseURLTests(TestCase):
                 self.assertEqual(br.click(nr=0).get_full_url(), expected)
                 self.assertEqual(br.click(name='b').get_full_url(), expected)
 
+    def test_spaces_around_form_actions(self):
+        for url, expected in [
+                ('s', 'https://example.test/docs/s'),
+                ('https://x.test/s', 'https://x.test/s'),
+                ('/a b', 'https://example.test/a%20b'),
+        ]:
+            for space in (' %s', '%s ', '\n  %s\n  ', '&#1; %s &#31;'):
+                with self.subTest(url=url, space=space):
+                    br = self.browser(
+                        '<form action="%s"><input type="submit" name="a">'
+                        '<input type="submit" name="b" formaction="%s"></form>'
+                        % (space % url, space % url))
+                    br.select_form(nr=0)
+                    self.assertEqual(
+                        br.click(name='a').get_full_url(), expected + '?a=')
+                    self.assertEqual(
+                        br.click(name='b').get_full_url(), expected + '?b=')
+        # an action of only spaces is not an empty one
+        br = self.browser('<base href="/a/"><form action=" "></form>')
+        self.assertEqual(self.form_actions(br), ['https://example.test/a/'])
+
+    def test_empty_formaction_submits_to_document_url(self):
+        for base in ('', '<base href="/a/">'):
+            with self.subTest(base=base):
+                br = self.browser(
+                    base + '<form action="s"><input type="submit" name="b" '
+                    'formaction=""><button name="c" formaction>c</button>'
+                    '<button name="d">d</button></form>')
+                br.select_form(nr=0)
+                self.assertEqual(br.click(name='b').get_full_url(),
+                                 self.document_url + '?b=')
+                self.assertEqual(br.click(name='c').get_full_url(),
+                                 self.document_url + '?c=')
+                self.assertEqual(
+                    br.click(name='d').get_full_url(), br.form.action + '?d=')
+
     def test_backslashes_and_line_breaks_in_base(self):
         br = self.browser('<base href="\\a\n\\"><a href="c.html">c</a>')
         self.assertEqual(self.link_urls(br), ['https://example.test/a/c.html'])

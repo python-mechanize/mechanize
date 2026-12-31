@@ -312,7 +312,7 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
                         id_to_labels[tree_of.get(form_elem)],
                         encoding=form_encoding(
                             form_elem.get('accept-charset'), encoding),
-                        base_url=base_url)
+                        base_url=base_url, document_url=document_url)
         forms_map[form_elem] = form
         forms.append(form)
 
