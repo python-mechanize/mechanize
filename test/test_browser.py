@@ -479,6 +479,16 @@ class BrowserTests(TestCase):
             ("iso-8859-1", u"\u20ac\u2019", "q=%80%92"),
             ("us-ascii", u"\xe9", "q=%E9"),
             ("iso-8859-1", u"\x81\x9d", "q=%81%9D"),
+            # browsers use larger versions of these encodings than Python
+            ("shift_jis", u"\u2460\uff5e\u3231", "q=%87%40%81%60%87%8A"),
+            ("shift_jis", u"\xa5\u203e", "q=%5C~"),
+            ("euc-kr", u"\uac02\ubdc1\ub620", "q=%81A%94%EE%8Cc"),
+            ("big5", u"\xf8\u0401", "q=%C8%FB%C7%F9"),
+            # but they don't send all characters of the larger one
+            ("big5", u"\xc0", "q=%26%23192%3B"),
+            ("iso-8859-9", u"\u20ac\u0152\u2019", "q=%80%8C%92"),
+            ("iso-8859-11", u"\u20ac\u2013", "q=%80%96"),
+            ("tis-620", u"\u20ac\u2013", "q=%80%96"),
             # characters that cannot be encoded become character references
             ("iso-8859-1", u"a\u65e5", "q=a%26%2326085%3B"),
             ("windows-1251", u"\xe9", "q=%26%23233%3B"),
