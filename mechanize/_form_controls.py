@@ -70,6 +70,16 @@ _big5_overrides = {
     u'\u256e': b'\xa2\xa1',
     u'\u256f': b'\xa2\xa3',
     u'\u2570': b'\xa2\xa2',
+    # these are in two places and Python picks the other one
+    u'\u5ef4': b'\xc6\xcf',
+    u'\u65e0': b'\xc6\xd3',
+    u'\u7676': b'\xc6\xd5',
+    u'\u96b6': b'\xc6\xd7',
+    # Python only picks the place that browsers don't send
+    u'\u5605': b'\xfb\x48',
+    u'\u5ed0': b'\xfb\xf9',
+    u'\u60a4': b'\xfc\x6c',
+    u'\u732a': b'\xfe\x52',
 }
 
 
