@@ -2,6 +2,8 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* Forms with method="post" and enctype="text/plain" can now be submitted.
+	They are sent as browsers send them, instead of raising ValueError
 	* As in browsers, spaces around the action of a form are now ignored, and
 	a button with an empty formaction attribute now submits to the URL of the
 	page instead of the action of the form

@@ -3713,9 +3713,57 @@ class MoreFormTests(unittest.TestCase):  # {{{
         self.assertEqual(form.attrs["enctype"], "bar")
         form = parse('enctype="Multipart/Form-Data"')
         self.assertEqual(form.enctype, "multipart/form-data")
-        # these are valid, but not supported
-        for attrs in ['method="dialog"', 'method="post" enctype="text/plain"']:
-            self.assertRaises(ValueError, parse(attrs).click_request_data)
+        # this is valid, but not supported
+        self.assertRaises(
+            ValueError, parse('method="dialog"').click_request_data)
+
+    def test_text_plain_enctype(self):
+        def parse(controls, encoding="utf-8"):
+            html = ('<form action="/s?q=1" method="post" enctype="Text/Plain">'
+                    '%s<button>x</button></form>' % controls)
+            return parse_file(BytesIO(html.encode("ascii")),
+                              "http://example.com/", encoding=encoding)[0]
+
+        # what Chrome sends
+        for controls, encoding, expected in [
+                ('', "utf-8", b""),
+                ('<input name="a" value="1"><input name="b">', "utf-8",
+                 b"a=1\r\nb=\r\n"),
+                # nothing is escaped
+                ('<input name="a=&#10;b" value="x y%+&amp;=">', "utf-8",
+                 b"a=\r\nb=x y%+&=\r\n"),
+                ('<textarea name="a">x&#10;y</textarea>', "utf-8",
+                 b"a=x\r\ny\r\n"),
+                ('<input name="a" value="&eacute;">', "utf-8",
+                 b"a=\xc3\xa9\r\n"),
+                ('<input name="a" value="&euro;&#x4e2d;&eacute;">',
+                 "windows-1252", b"a=\x80&#20013;\xe9\r\n"),
+        ]:
+            with self.subTest(controls=controls, encoding=encoding):
+                form = parse(controls, encoding)
+                self.assertEqual(
+                    form.click_request_data(),
+                    ("http://example.com/s?q=1", expected,
+                     [("Content-Type", "text/plain")]))
+                request = form.click()
+                self.assertEqual(request.get_method(), "POST")
+                self.assertEqual(request.data, expected)
+
+        # files are sent as their names
+        form = parse('<input type="file" name="f"><input name="a" value="1">')
+        self.assertEqual(form.click_request_data()[1], b"f=\r\na=1\r\n")
+        form.add_file(BytesIO(b"data"), "text/plain", "a b.txt")
+        self.assertEqual(
+            form.click_request_data()[1], b"f=a b.txt\r\na=1\r\n")
+
+        # a button can ask for it too
+        form, = parse_file(BytesIO(
+            b'<form method="post"><input name="a" value="1">'
+            b'<button name="b" value="2" formenctype="text/plain">x</button>'
+            b'</form>'), "http://example.com/")
+        self.assertEqual(
+            form.click_request_data()[1:],
+            (b"a=1\r\nb=2\r\n", [("Content-Type", "text/plain")]))
 
     def test_file_names_are_sent_without_multipart(self):
         for method in ("GET", "POST"):
