@@ -1707,9 +1707,6 @@ class SubmitControl(ScalarControl):
 
     def __init__(self, type, name, attrs, index=None):
         ScalarControl.__init__(self, type, name, attrs, index)
-        # IE5 defaults SUBMIT value to "Submit Query"; Firebird 0.6 leaves it
-        # blank, Konqueror 3.1 defaults to "Submit".  HTML spec. doesn't seem
-        # to define this.
         if self.value is None:
             self.__dict__['_value'] = ""
         self.readonly = True
@@ -1733,7 +1730,12 @@ class SubmitControl(ScalarControl):
     def _totally_ordered_pairs(self):
         if not self._clicked:
             return []
-        return ScalarControl._totally_ordered_pairs(self)
+        pairs = ScalarControl._totally_ordered_pairs(self)
+        if self.type == "submit" and "value" not in self.attrs:
+            # an <input> without a value attribute sends its caption, unlike a
+            # <button>. It differs between browsers, this is that of Chrome
+            pairs = [(i, k, v or "Submit") for i, k, v in pairs]
+        return pairs
 
 
 # ---------------------------------------------------

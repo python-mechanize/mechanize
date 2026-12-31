@@ -688,7 +688,7 @@ Rhubarb.</button>
         form["bar"] = ["on"]
         pairs = form.click_pairs()
         self.assertEqual(
-            pairs, [("foo", "on"), ("bar", "on"), ("submit", "")])
+            pairs, [("foo", "on"), ("bar", "on"), ("submit", "Submit")])
 
     def testSingleSelectFixup(self):
         # HTML 4.01 section 17.6.1: single selection SELECT controls shouldn't
@@ -2633,9 +2633,10 @@ class FormTests(unittest.TestCase):  # {{{
 """)
         form = parse_file(file, "http://blah/", backwards_compat=False)[0]
         self.assertRaises(ControlNotFoundError, form.click, nr=2)
-        self.assertTrue(form.click().get_full_url() == "http://blah/abc?foo=")
+        self.assertTrue(form.click().get_full_url() == "http://blah/abc?foo=Submit")
         self.assertTrue(
-            form.click(name="bar").get_full_url() == "http://blah/abc?bar=")
+            form.click(name="bar").get_full_url() ==
+            "http://blah/abc?bar=Submit")
 
         for method in ["GET", "POST"]:
             file = BytesIO(
@@ -2647,7 +2648,7 @@ class FormTests(unittest.TestCase):  # {{{
             # " (this line is here for emacs)
             form = parse_file(file, "http://blah/", backwards_compat=False)[0]
             if method == "GET":
-                url = "http://blah/abc?foo="
+                url = "http://blah/abc?foo=Submit"
             else:
                 url = "http://blah/abc?bang=whizz"
             self.assertTrue(form.click().get_full_url() == url)
@@ -3765,6 +3766,20 @@ class MoreFormTests(unittest.TestCase):  # {{{
             form.click_request_data()[1:],
             (b"a=1\r\nb=2\r\n", [("Content-Type", "text/plain")]))
 
+    def test_default_value_of_submit_input(self):
+        def data(control):
+            html = '<form method="post">%s</form>' % control
+            return parse_file(BytesIO(html.encode("ascii")),
+                              "http://example.com/")[0].click_request_data()[1]
+
+        self.assertEqual(data('<input type="submit" name="a">'), "a=Submit")
+        self.assertEqual(data('<input type="SUBMIT" name="a">'), "a=Submit")
+        for control in ['<input type="submit" name="a" value="">',
+                        '<button name="a">x</button>',
+                        '<button type="submit" name="a">x</button>']:
+            self.assertEqual(data(control), "a=", control)
+        self.assertEqual(data('<input type="submit">'), "")
+
     def test_file_names_are_sent_without_multipart(self):
         for method in ("GET", "POST"):
             html = ('<form method="%s"><input type="file" name="f">'
@@ -3879,7 +3894,7 @@ class MoreFormTests(unittest.TestCase):  # {{{
                 f, "http://example.com/", backwards_compat=False)[0]
             self.assertEqual(
                 form.click().get_full_url(),
-                "http://example.com/" + (method == "GET" and "?s=" or ""), )
+                "http://example.com/" + (method == "GET" and "?s=Submit" or ""), )
 
     def test_click_empty_form_by_label(self):
         # http://github.com/jjlee/mechanize/issues#issue/16
@@ -4138,7 +4153,7 @@ john\r
         self.assertEqual(lines[1],
                          b'Content-Disposition: form-data; name="submit"')
         self.assertEqual(lines[2], b"")
-        self.assertEqual(lines[3], b"")
+        self.assertEqual(lines[3], b"Submit")
         self.assertTrue(lines[4].startswith(b"--"))
 
     def test_no_files(self):

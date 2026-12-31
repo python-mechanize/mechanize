@@ -128,8 +128,8 @@ class BaseURLTests(TestCase):
     def test_formaction_resolved_against_base(self):
         br = self.browser(
             '<base href="/a/"><form action="s">'
-            '<input type="submit" name="b" formaction="x">'
-            '<input type="submit" name="d"></form>')
+            '<input type="submit" name="b" value="" formaction="x">'
+            '<input type="submit" name="d" value=""></form>')
         br.select_form(nr=0)
         self.assertEqual(br.click(name='b').get_full_url(),
                          'https://example.test/a/x?b=')
@@ -226,8 +226,8 @@ class BaseURLTests(TestCase):
             for space in (' %s', '%s ', '\n  %s\n  ', '&#1; %s &#31;'):
                 with self.subTest(url=url, space=space):
                     br = self.browser(
-                        '<form action="%s"><input type="submit" name="a">'
-                        '<input type="submit" name="b" formaction="%s"></form>'
+                        '<form action="%s"><input type="submit" name="a" value="">'
+                        '<input type="submit" name="b" value="" formaction="%s"></form>'
                         % (space % url, space % url))
                     br.select_form(nr=0)
                     self.assertEqual(
@@ -247,7 +247,7 @@ class BaseURLTests(TestCase):
                     '<button name="d">d</button></form>')
                 br.select_form(nr=0)
                 self.assertEqual(br.click(name='b').get_full_url(),
-                                 self.document_url + '?b=')
+                                 self.document_url + '?b=Submit')
                 self.assertEqual(br.click(name='c').get_full_url(),
                                  self.document_url + '?c=')
                 self.assertEqual(
@@ -257,7 +257,7 @@ class BaseURLTests(TestCase):
                     base + '<input type="submit" name="b" formaction="">')
                 self.assertEqual(
                     br.global_form().click(name='b').get_full_url(),
-                    self.document_url + '?b=')
+                    self.document_url + '?b=Submit')
 
     def test_backslashes_and_line_breaks_in_base(self):
         br = self.browser('<base href="\\a\n\\"><a href="c.html">c</a>')

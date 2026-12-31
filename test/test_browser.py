@@ -1163,11 +1163,12 @@ class BrowserTests(TestCase):
                          ["cheddar", "edam"])
         b["cheeses"] = ["cheddar", "edam"]
         self.assertEqual(b.click_pairs(), [("cheeses", "cheddar"),
-                                           ("cheeses", "edam"), ("one", "")])
+                                           ("cheeses", "edam"),
+                                           ("one", "Submit")])
 
         b.select_form(nr=1)
         self.assertEqual(b.name, "form2")
-        self.assertEqual(b.click_pairs(), [("two", "")])
+        self.assertEqual(b.click_pairs(), [("two", "Submit")])
 
     def test_link_encoding(self):
         import mechanize

@@ -20,7 +20,7 @@ as well as mechanize._rfc3986).  Fixed in ClientForm r33622 .
 
 >>> getform, postform = forms()
 >>> getform.click().get_full_url()
-'http://example.com/?s='
+'http://example.com/?s=Submit'
 >>> postform.click().get_full_url()
 'http://example.com/'
 
