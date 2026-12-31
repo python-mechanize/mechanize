@@ -2,6 +2,9 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* A negative character reference such as &#-1; in a <meta> tag no longer
+	causes all the <meta> headers and the charset of the page to be ignored.
+	A surrogate such as &#xD800; no longer causes its header to be ignored
 	* As in browsers, an <option> in a <datalist> inside a <select> is no
 	longer one of the options of the <select>. html5lib up to 1.1 drops the
 	<datalist> tags there, so install html5-parser to get this
