@@ -2,6 +2,13 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, encodings can now be declared by names that only
+	browsers know, such as x-sjis or windows-949, so pages that were read or
+	sent as UTF-8 may now use the declared encoding
+	* As in browsers, a <meta http-equiv> element that declares UTF-16 now
+	means UTF-8, instead of making the page unreadable
+	* With html5lib, an encoding in the HTTP headers is no longer ignored
+	when it is spelled in a way that only Python knows, such as CP932 or ujis
 	* As in browsers, when several elements have the same id, a form
 	attribute now refers to the first of them. If that element is not a
 	form, the control belongs to no form
