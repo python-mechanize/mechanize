@@ -208,16 +208,23 @@ class Browser(UserAgentBase):
         if self.request is None:
             return request
         scheme = request.get_type()
-        original_scheme = self.request.get_type()
         if scheme not in ["http", "https"]:
             return request
         if not origin_request and not self.request.has_header("Referer"):
             return request
 
+        if origin_request and self._response is not None:
+            # the page may have been reached by redirects, so its URL can
+            # differ from the one that was requested
+            source_url = self._response.geturl()
+        else:
+            source_url = self.request.get_full_url()
+        parts = _rfc3986.urlsplit(source_url)
+        original_scheme = (parts[0] or "").lower()
+
         if (self._handle_referer and original_scheme in ["http", "https"] and
                 not (original_scheme == "https" and scheme != "https")):
             # strip URL fragment (RFC 2616 14.36)
-            parts = _rfc3986.urlsplit(self.request.get_full_url())
             parts = parts[:-1] + (None, )
             referer = _rfc3986.urlunsplit(parts)
             request.add_unredirected_header("Referer", referer)
