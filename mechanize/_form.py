@@ -378,6 +378,10 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
         q = elem.tag.lower()
         cfunc = control_names.get(q)
         if cfunc is not None:
+            # Controls inside a datalist are fallback content. Browsers
+            # skip them when constructing the form's entry list.
+            if parent_of(elem, 'datalist') is not None:
+                continue
             try:
                 control_type, control_name, attrs = cfunc(
                     elem, parent_of, label_text_of, attrs_map)

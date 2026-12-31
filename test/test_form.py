@@ -257,6 +257,23 @@ class MockResponse:
 
 
 class ParseTests(unittest.TestCase):  # {{{
+    def test_datalist_fallback_controls(self):
+        br = mechanize.Browser()
+        br.set_html("""
+            <form id="order">
+                <input name="size" list="sizes" value="large">
+                <datalist id="sizes">
+                    <label>Size <select name="size">
+                        <option selected>small</option>
+                    </select></label>
+                </datalist>
+                <input name="qty" value="2">
+            </form>
+            <datalist><input form="order" name="fallback" value="1"></datalist>
+        """)
+        br.select_form(nr=0)
+        self.assertEqual(br.click_pairs(), [('size', 'large'), ('qty', '2')])
+
     def test_template_contents(self):
         br = mechanize.Browser()
         br.set_html('''
