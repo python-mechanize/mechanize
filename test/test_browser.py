@@ -658,6 +658,19 @@ class BrowserTests(TestCase):
             self.assertEqual(
                 response.info().get("Refresh"), "0; url=/x?a=" + ref)
 
+    def test_equiv_surrogate_character_reference(self):
+        # surrogates cannot be encoded, which used to lose the whole header
+        for ref in ("&#xD800;", "&#57343;"):
+            response = mechanize.make_response(
+                ('<meta http-equiv="refresh" content="0; url=/x?a=%s">'
+                 % ref).encode("ascii"),
+                [("Content-Type", "text/html")],
+                "http://example.com/", 200, "OK")
+            response = mechanize.HTTPEquivProcessor().http_response(
+                None, response)
+            self.assertEqual(
+                response.info().get("Refresh"), "0; url=/x?a=?", ref)
+
     def test_template_contents_are_not_links_or_title(self):
         b = mechanize.Browser()
         b.set_html(

@@ -25,6 +25,9 @@ head_elems = frozenset((
 
 
 def my_unichr(num):
+    if 0xd800 <= num <= 0xdfff:
+        # a lone surrogate is not a character and cannot be encoded
+        return '?'
     try:
         return codepoint_to_chr(num)
     except (ValueError, OverflowError):
