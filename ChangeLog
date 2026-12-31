@@ -4,6 +4,8 @@ look that way.
 Unreleased
 	* With Python 3.16, encoding names that Python only knows from the C
 	library's iconv, such as unicode, are now treated as browsers do
+	* Forms with method="post" and enctype="text/plain" can now be submitted.
+	They are sent as browsers send them, instead of raising ValueError
 	* As in browsers, spaces around the action of a form are now ignored, and
 	a button with an empty formaction attribute now submits to the URL of the
 	page instead of the action of the form

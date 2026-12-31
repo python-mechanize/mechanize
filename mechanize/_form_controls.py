@@ -2469,8 +2469,7 @@ class HTMLForm:
         its current, un-clicked, state.
 
         IndexError is raised if any of name, type, id or nr is specified but no
-        matching control is found.  ValueError is raised if the method is dialog,
-        or if it is POST and the enctype is not supported (text/plain).
+        matching control is found.  ValueError is raised if the method is dialog.
 
         You can optionally specify a coordinate to click at, which only makes a
         difference if you clicked on an image.
@@ -2786,6 +2785,12 @@ class HTMLForm:
                         mw, encode_data(k), encode_data(v))
                 mw.lastpart()
                 return uri, data.getvalue(), http_hdrs
+            elif enctype == "text/plain":
+                # nothing is escaped, so servers can't read this reliably
+                data = b"".join(
+                    encode_data(k) + b"=" + encode_data(v) + b"\r\n"
+                    for k, v in self._pairs())
+                return uri, data, [("Content-Type", enctype)]
             else:
                 raise ValueError("unknown POST form encoding type '%s'" %
                                  self.enctype)
