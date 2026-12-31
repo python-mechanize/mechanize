@@ -338,6 +338,53 @@ class BrowserTests(TestCase):
 
         # XXX Referer added for redirect
 
+    def test_referer_after_redirect(self):
+        # the Referer is the URL of the page that the link or form is on, not
+        # the URL that redirected to it
+        html = """<html><body>
+<form action="/login" method="post"><input name="user"></form>
+<a href="http://www.example.com/a">plain</a>
+<a href="https://www.example.com/a">secure</a>
+</body></html>"""
+
+        class RedirectHandler(mechanize.BaseHandler):
+            handler_order = 100  # before the ones that use the network
+
+            def http_open(self, request):
+                url = request.get_full_url()
+                if url in redirects:
+                    return mechanize.make_response(
+                        "", [("Location", redirects[url])], url, 302, "Found")
+                return mechanize.make_response(
+                    html, [("Content-Type", "text/html")], url, 200, "OK")
+
+            https_open = http_open
+
+        start = "http://www.example.com/start"
+        redirects = {}
+        b = mechanize.Browser()
+        self.addCleanup(b.close)
+        b.set_handle_robots(False)
+        b.add_handler(RedirectHandler())
+
+        def referers(page):
+            redirects[start] = page
+            b.open(start)
+            self.assertEqual(b.geturl(), page)
+            b.select_form(nr=0)
+            return [
+                request.get_header("Referer") for request in (
+                    b.click(), b.click_link(text="plain"),
+                    b.click_link(text="secure"))]
+
+        page = "http://login.example.org/page?x=1"
+        self.assertEqual(referers(page), [page] * 3)
+        self.assertEqual(referers(page + "#top")[0], page)
+        # not sent from an https page to an http URL, even if the page was
+        # reached from an http one
+        page = "https://login.example.org/page"
+        self.assertEqual(referers(page), [page, None, page])
+
     def test_form_encoding(self):
         # forms are sent in the encoding the page is read with: the one from
         # the HTTP header wins over the one that the page declares
