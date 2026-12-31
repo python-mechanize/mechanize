@@ -2203,6 +2203,14 @@ class URLCredentialsTests(TestCase):
                     self.assertEqual(
                         [sent for _, sent in self.log if sent], [])
 
+    def test_ftp_userinfo_is_not_idna_encoded(self):
+        request = mechanize.Request(u"ftp://j.doe:p\xe4.ss@b\xfccher.test/a")
+        self.assertEqual(
+            request.get_full_url(),
+            "ftp://j.doe:p%C3%A4.ss@xn--bcher-kva.test/a")
+        self.assertEqual(
+            request.get_host(), u"j.doe:p\xe4.ss@xn--bcher-kva.test")
+
     def test_not_sent_to_proxy(self):
         request = mechanize.Request("http://u:p@a.test/x?y")
         request.set_proxy("proxy.test:3128", "http")
