@@ -2,6 +2,8 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, a <label> with a for attribute no longer labels the
+	controls inside it other than the one the attribute refers to
 	* As in browsers, the Referer sent when following a link or submitting a
 	form on a page that was reached by a redirect is now the URL of that
 	page, not the URL that redirected to it. This also applies to a page set
