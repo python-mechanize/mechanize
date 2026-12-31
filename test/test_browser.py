@@ -2158,6 +2158,17 @@ class URLCredentialsTests(TestCase):
             ("a.test/robots.txt", None), ("a.test/robots.txt", "u:p"),
             ("a.test/", None), ("a.test/", "u:p")])
 
+    def test_not_sent_in_referer(self):
+        processor = mechanize.HTTPRefererProcessor()
+        url = "http://u:p@a.test:81/x?y"
+        processor.http_response(
+            mechanize.Request(url),
+            mechanize.make_response("", [], url, 200, "OK"))
+        request = processor.http_request(
+            mechanize.Request("http://other.test/"))
+        self.assertEqual(
+            request.get_header("Referer"), "http://a.test:81/x?y")
+
     def test_not_sent_to_proxy(self):
         request = mechanize.Request("http://u:p@a.test/x?y")
         request.set_proxy("proxy.test:3128", "http")

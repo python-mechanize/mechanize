@@ -238,7 +238,11 @@ class HTTPRefererProcessor(BaseHandler):
         return request
 
     def http_response(self, request, response):
-        self.referer = response.geturl()
+        # never send a username or password
+        parts = list(_rfc3986.urlsplit(response.geturl()))
+        if parts[1]:
+            parts[1] = parts[1].rsplit("@", 1)[-1]
+        self.referer = _rfc3986.urlunsplit(parts)
         return response
 
     https_request = http_request
