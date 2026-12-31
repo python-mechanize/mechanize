@@ -46,6 +46,10 @@ def replace_entity(match):
                 num = int(ent[1:])
         except Exception:
             return '&' + ent + ';'
+        if num < 0:
+            # Not a valid character reference; leave it as-is instead
+            # of crashing on bytes((num,)) below.
+            return '&' + ent + ';'
         if num > 255:
             return my_unichr(num)
         try:
