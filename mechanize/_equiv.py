@@ -10,6 +10,7 @@ import re
 import string
 
 from ._entities import html5_entities
+from ._html import find_text_encoding
 from .polyglot import codepoint_to_chr
 
 space_chars = frozenset(("\t", "\n", "\u000C", " ", "\r"))
@@ -169,13 +170,13 @@ def declared_encoding(val):
     cannot be used"""
     val = val.strip()
     try:
-        info = codecs.lookup(val.decode('ascii'))
-    except (LookupError, ValueError):
+        name = find_text_encoding(val.decode('ascii'))
+    except ValueError:
         return
-    if not getattr(info, '_is_text_encoding', True):
+    if name is None:
         return
     # as in browsers, a page whose <meta> can be read is not really UTF-16
-    return b'utf-8' if info.name.startswith('utf-16') else val
+    return b'utf-8' if codecs.lookup(name).name.startswith('utf-16') else val
 
 
 class HTTPEquivParser(object):
@@ -231,6 +232,13 @@ class HTTPEquivParser(object):
         return ans
 
     def add_header(self, name, value):
+        # this also turns UTF-16 in the pragma into UTF-8
+        if name == b'content-type' and self.charset is None:
+            value = re.sub(
+                br'''(charset\s*=\s*["']?)([^\s;"']+)''',
+                lambda m: m.group(1) + (
+                    declared_encoding(m.group(2)) or m.group(2)),
+                value, flags=re.IGNORECASE)
         # As in browsers, the first declaration of the encoding is the one
         # that counts, so a later pragma cannot override <meta charset>
         if name == b'content-type' and self.charset is not None:

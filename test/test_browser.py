@@ -389,6 +389,7 @@ class BrowserTests(TestCase):
             # the first one is used
             declared + '<meta charset="utf-8">',
             declared + pragma % '"text/html; charset=utf-8"',
+            '<meta charset=x-cp1250>' + pragma % '"text/html; charset=utf-8"',
             '<script>"<meta charset=utf-8>"</script>' +
             pragma % '"text/html; charset=iso-8859-2"',
             '<?xml version="1.0" encoding="utf-8"?>' + declared,
@@ -410,6 +411,29 @@ class BrowserTests(TestCase):
                 self.assertEqual(
                     b.click().get_full_url(), "http://example.com/s?q=%F8",
                     (meta, equiv))
+
+    def test_declared_utf_16(self):
+        # as in browsers, a page whose <meta> can be read is not UTF-16
+        html = u"""<html><head>%s<title>\xe9</title></head><body>
+<form action="/s"><input name="q" value="\xe9"></form></body></html>"""
+        for name in ("utf-16", "utf-16le", "utf-16be", "unicode", "ucs-2",
+                     "csunicode", "unicodefffe"):
+            for meta in (
+                    '<meta charset="%s">' % name,
+                    '<meta http-equiv="content-type" '
+                    'content="text/html; charset=%s">' % name):
+                response = mechanize.make_response(
+                    (html % meta).encode("utf-8"),
+                    [("Content-Type", "text/html")],
+                    "http://example.com/", 200, "OK")
+                b = mechanize.Browser()
+                b.set_response(mechanize.HTTPEquivProcessor().http_response(
+                    None, response))
+                self.assertEqual(b.title(), u"\xe9", meta)
+                b.select_form(nr=0)
+                self.assertEqual(
+                    b.click().get_full_url(),
+                    "http://example.com/s?q=%C3%A9", meta)
 
     def test_template_contents_are_not_links_or_title(self):
         b = mechanize.Browser()
