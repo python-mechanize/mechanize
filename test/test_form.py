@@ -3780,6 +3780,38 @@ class MoreFormTests(unittest.TestCase):  # {{{
             self.assertEqual(data(control), "a=", control)
         self.assertEqual(data('<input type="submit">'), "")
 
+    def test_charset_control(self):
+        def pairs(encoding, form_attrs="", control="", name="_charset_"):
+            html = ('<form %s><input type="hidden" name="%s" %s></form>' %
+                    (form_attrs, name, control))
+            data = html.encode(
+                encoding if encoding.startswith("utf-16") else "ascii")
+            return parse_file(
+                BytesIO(data), "http://example.com/",
+                encoding=encoding)[0].click_pairs()
+
+        for encoding, expected in [
+                ("utf-8", "UTF-8"), ("utf-16-le", "UTF-8"),
+                ("latin-1", "windows-1252"), ("ascii", "windows-1252"),
+                ("cp1251", "windows-1251"), ("shift_jis", "Shift_JIS"),
+                ("euc_kr", "EUC-KR"), ("big5", "Big5"), ("gbk", "GBK"),
+                ("gb18030", "gb18030"), ("koi8-r", "KOI8-R"),
+                ("iso8859-15", "ISO-8859-15"),
+                ("iso-8859-8-i", "ISO-8859-8-I"),
+                ("mac-cyrillic", "x-mac-cyrillic"),
+        ]:
+            self.assertEqual(
+                pairs(encoding), [("_charset_", expected)], encoding)
+        self.assertEqual(
+            pairs("utf-8", 'accept-charset="bogus sjis"', 'value="x"',
+                  "_CharSet_"), [("_CharSet_", "Shift_JIS")])
+        self.assertEqual(pairs("utf-8", control="disabled"), [])
+
+        form, = parse_file(BytesIO(
+            b'<form><input name="_charset_" value="x"></form>'),
+            "http://example.com/")
+        self.assertEqual(form.click_pairs(), [("_charset_", "x")])
+
     def test_file_names_are_sent_without_multipart(self):
         for method in ("GET", "POST"):
             html = ('<form method="%s"><input type="file" name="f">'

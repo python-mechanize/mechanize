@@ -2,6 +2,8 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, a hidden control named _charset_ now submits the name of
+	the encoding that the form is sent in
 	* As in browsers, an <input type="submit"> without a value attribute now
 	submits "Submit" instead of an empty value
 	* With Python 3.16, encoding names that Python only knows from the C

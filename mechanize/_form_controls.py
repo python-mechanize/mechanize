@@ -159,6 +159,29 @@ def encode_form_value(value, encoding):
         for i, part in enumerate(parts))
 
 
+# the names of encodings are case sensitive in what _charset_ sends
+_encoding_names = {name.lower(): name for name in (
+    'UTF-8', 'IBM866', 'ISO-8859-2', 'ISO-8859-3', 'ISO-8859-4',
+    'ISO-8859-5', 'ISO-8859-6', 'ISO-8859-7', 'ISO-8859-8', 'ISO-8859-8-I',
+    'ISO-8859-10',
+    'ISO-8859-13', 'ISO-8859-14', 'ISO-8859-15', 'ISO-8859-16', 'KOI8-R',
+    'KOI8-U', 'GBK', 'Big5', 'EUC-JP', 'ISO-2022-JP', 'Shift_JIS', 'EUC-KR',
+    'UTF-16BE', 'UTF-16LE')}
+
+
+def form_charset_name(encoding):
+    """Return the name that browsers give to the encoding a form is sent in."""
+    # _html imports this module
+    from ._html import find_browser_name
+    found = webencodings.lookup(find_browser_name(encoding))
+    if found is None:
+        return encoding
+    if found.name.startswith('utf-16'):
+        # forms are never sent as UTF-16
+        return 'UTF-8'
+    return _encoding_names.get(found.name, found.name)
+
+
 class Missing:
     pass
 
@@ -1779,6 +1802,14 @@ class PasswordControl(TextControl):
 
 class HiddenControl(TextControl):
     _single_line = False
+
+    def _totally_ordered_pairs(self):
+        pairs = TextControl._totally_ordered_pairs(self)
+        # as in browsers, this name asks for the encoding of the form
+        if pairs and self.name.lower() == "_charset_":
+            charset = form_charset_name(self.form_encoding)
+            pairs = [(i, k, charset) for i, k, v in pairs]
+        return pairs
 
 
 class TextareaControl(TextControl):
