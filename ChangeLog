@@ -8,6 +8,9 @@ Unreleased
 	sent as character references
 	* As in browsers, C1 control characters are now sent as bytes in forms
 	encoded in windows-1254 or windows-874
+	* As in browsers, when a <meta> element repeats an attribute, the
+	first occurrence now counts and later ones are ignored, so a second
+	http-equiv or content attribute no longer overrides the first
 	* As in browsers, a cookie with a Secure attribute is now secure whatever
 	value the attribute has, so "secure=" no longer makes a cookie that is
 	sent over plain HTTP

@@ -250,6 +250,7 @@ class HTTPEquivParser(object):
             return True
         # We have a valid meta element we want to search for attributes
         pending_header = pending_content = None
+        seen = set()
 
         while True:
             # Try to find the next attribute after the current position
@@ -258,6 +259,11 @@ class HTTPEquivParser(object):
                 return True
             name, val = attr
             name = name.lower()
+            # As in browsers, the first occurrence of a repeated
+            # attribute counts and later ones are ignored
+            if name in seen:
+                continue
+            seen.add(name)
             if name == b"http-equiv":
                 if val:
                     val = val.lower()
