@@ -523,6 +523,8 @@ class BrowserTests(TestCase):
             ("windows-949", "euc_kr", u"\ud55c\uad6d"),
             ("x-cp1251", "cp1251", u"\u0434\u0430"),
             ("iso88592", "iso8859-2", u"\u0159\u010d"),
+            ("windows-874", "cp874", u"\u0e44\u0e17\u0e22"),
+            ("x-mac-cyrillic", "mac-cyrillic", u"\u0434\u0430"),
             ("unicode-1-1-utf-8", "utf-8", u"\u65e5"),
         ]:
             title = text.encode(encoding)
