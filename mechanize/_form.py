@@ -144,15 +144,17 @@ def resolve_base_url(root, document_url):
 def parse_control(elem, parent_of, label_text_of, default_type='text'):
     attrs = dict(elem.attrib)
     label_elem = parent_of(elem, 'label')
-    # A label with an explicit target does not label a different nested control.
-    # An <option> is labelled through its <select>
-    target = elem
-    if elem.tag.lower() == 'option':
-        target = parent_of(elem, 'select')
-        if target is None:
-            raise SkipControl()
-    if label_elem is not None and label_elem.get('for') in (
-            None, target.get('id')):
+    if label_elem is not None:
+        # A label with a for attribute labels only its target, which finds it
+        # by id, so it is not added here as well. An <option> does not have the
+        # id of its <select>, so it gets the label of the latter here.
+        for_id = label_elem.get('for')
+        if for_id is not None:
+            select = (parent_of(elem, 'select')
+                      if elem.tag.lower() == 'option' else None)
+            if not for_id or select is None or select.get('id') != for_id:
+                label_elem = None
+    if label_elem is not None:
         lt = label_text_of(label_elem)
         if lt is not None:
             attrs["__label"] = lt

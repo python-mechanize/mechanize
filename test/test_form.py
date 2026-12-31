@@ -3484,6 +3484,19 @@ class MoreFormTests(unittest.TestCase):  # {{{
             [lbl.text for lbl in form.find_control('s').get('Big').get_labels()],
             ['Big'])
 
+    def test_label_wrapping_its_target_is_listed_once(self):
+        form = parse_file(BytesIO('''<form>
+<label for="t">Text <input name="t" id="t"></label>
+<label for="c">Check <input type="checkbox" name="c" id="c"></label>
+<label for="s">Select <select name="s" id="s"></select></label>
+</form>'''), 'http://example.com/')[0]
+        for control, text in (
+                (form.find_control('t'), 'Text'),
+                (form.find_control('c').items[0], 'Check'),
+                (form.find_control('s'), 'Select')):
+            self.assertEqual(
+                [lbl.text for lbl in control.get_labels()], [text])
+
     def test_label_nested_inline_text(self):
         # explicit label using for=
         form = parse_file(BytesIO('''<form>
@@ -3521,7 +3534,7 @@ class MoreFormTests(unittest.TestCase):  # {{{
             ['Country now'])
         self.assertEqual(
             [lbl.text for lbl in form.find_control('t').get_labels()],
-            ['Notes here', 'Notes here'])
+            ['Notes here'])
         self.assertEqual(
             [lbl.text for lbl in form.find_control('b').get_labels()],
             ['Do it'])

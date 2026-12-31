@@ -572,9 +572,9 @@ class Control:
     def get_labels(self):
         """Return all labels (Label instances) for this control.
 
-        If the control was surrounded by a <label> tag, that will be the first
-        label; all other labels, connected by 'for' and 'id', are in the order
-        that appear in the HTML.
+        If the control was surrounded by a <label> tag without a for
+        attribute, that will be the first label; all other labels, connected by
+        'for' and 'id', are in the order that appear in the HTML.
 
         """
         res = []
@@ -870,9 +870,9 @@ class Item:
         """Return all labels (Label instances) for this item.
 
         For items that represent radio buttons or checkboxes, if the item was
-        surrounded by a <label> tag, that will be the first label; all other
-        labels, connected by 'for' and 'id', are in the order that appear in
-        the HTML.
+        surrounded by a <label> tag without a for attribute, that will be the
+        first label; all other labels, connected by 'for' and 'id', are in the
+        order that appear in the HTML.
 
         For items that represent select options, if the option had a label
         attribute, that will be the first label.  If the option has contents
