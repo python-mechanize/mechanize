@@ -644,6 +644,20 @@ class BrowserTests(TestCase):
                     b.click().get_full_url(),
                     "http://example.com/s?q=%C3%A9", meta)
 
+    def test_equiv_negative_character_reference(self):
+        # A malformed numeric character reference in a meta value must
+        # not crash the http-equiv parser.
+        for ref in ("&#-1;", "&#x-1;"):
+            response = mechanize.make_response(
+                ('<meta http-equiv="refresh" content="0; url=/x?a=%s">'
+                 % ref).encode("ascii"),
+                [("Content-Type", "text/html")],
+                "http://example.com/", 200, "OK")
+            response = mechanize.HTTPEquivProcessor().http_response(
+                None, response)
+            self.assertEqual(
+                response.info().get("Refresh"), "0; url=/x?a=" + ref)
+
     def test_template_contents_are_not_links_or_title(self):
         b = mechanize.Browser()
         b.set_html(
