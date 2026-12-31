@@ -521,6 +521,32 @@ class BrowserTests(TestCase):
         self.assertEqual(
             [(c.name, c.domain) for c in b.cookiejar], [("b", "set.test")])
 
+    def test_set_html_keeps_url_of_current_page(self):
+        html = '<a href="next">next</a>'
+        b = TestBrowser()
+        self.addCleanup(b.close)
+        b.set_cookiejar(mechanize.CookieJar())
+        b.set_html(html)
+        self.assertEqual(b.geturl(), "http://example.com/")
+
+        url = "https://www.test.org/dir/page"
+        b.add_handler(make_mock_handler()([(
+            "https_open",
+            mechanize.make_response(
+                "", [("Content-Type", "text/html")], url))]))
+        b.open(url)
+        b.set_html(html)
+        self.assertEqual(b.geturl(), url)
+        request = b.click_link(text="next")
+        self.assertEqual(request.get_full_url(),
+                         "https://www.test.org/dir/next")
+        self.assertEqual(request.get_header("Referer"), url)
+        b.set_cookie("a=1")
+        self.assertEqual([c.domain for c in b.cookiejar], ["www.test.org"])
+        # a URL that is given wins
+        b.set_html(html, "http://other.test/")
+        self.assertEqual(b.geturl(), "http://other.test/")
+
     def test_form_encoding(self):
         # forms are sent in the encoding the page is read with: the one from
         # the HTTP header wins over the one that the page declares

@@ -15,6 +15,10 @@ Unreleased
 	URL of the current page
 	* set_cookie() now sets the cookie for the URL of the current page, not
 	the URL that was requested, which differ after a redirect
+	* set_html() called without a URL now keeps the URL of the current page,
+	instead of using http://example.com/, so relative links and forms resolve
+	against the current page. http://example.com/ is still used if there is
+	no current page
 	* As in browsers, encodings can now be declared by names that only
 	browsers know, such as x-sjis or windows-949, so pages that were read or
 	sent as UTF-8 may now use the declared encoding

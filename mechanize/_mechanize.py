@@ -429,12 +429,17 @@ class Browser(UserAgentBase):
         # fails
         self.request = request
 
-    def set_html(self, html, url="http://example.com/"):
+    def set_html(self, html, url=None):
         """Set the response to dummy with given HTML, and URL if given.
 
         Allows you to then parse that HTML, especially to extract forms
-        information. If no URL was given then the default is "example.com".
+        information. If no URL is given, the URL of the current page is kept,
+        or "http://example.com/" is used if there is no current page.
         """
+        if url is None and self._response is not None:
+            url = self._response.geturl()
+        if url is None:
+            url = "http://example.com/"
         response = make_response(html, [("Content-type", "text/html")], url)
         self._set_response(response, True)
 
