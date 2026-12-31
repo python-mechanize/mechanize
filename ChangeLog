@@ -8,6 +8,8 @@ Unreleased
 	* With html5-parser installed, pages in legacy encodings are now decoded
 	as browsers decode them, instead of raising errors for characters that
 	the declared encoding lacks or for damaged characters
+	* mechanize now needs webencodings 0.6.0 or newer, older versions lack
+	some of the encodings that browsers use
 	* As in browsers, forms encoded in Shift_JIS, EUC-KR, Big5, ISO-8859-9,
 	ISO-8859-11 or TIS-620 are now sent using the larger versions of these
 	encodings, so that characters such as most Korean syllables are no longer

@@ -1,2 +1,2 @@
 html5lib
-webencodings
+webencodings>=0.6.0
