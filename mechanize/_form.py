@@ -208,6 +208,12 @@ def parse_option(elem, parent_of, label_text_of, attrs_map):
     sel = parent_of(elem, 'select')
     if sel is None:
         raise SkipControl()
+    # As in browsers, an option in a <datalist> inside its <select> is not one
+    # of the options of the <select>. A <select> that is itself inside a
+    # <datalist> keeps its options
+    datalist = parent_of(elem, 'datalist')
+    if datalist is not None and parent_of(datalist, 'select') is sel:
+        raise SkipControl()
     attrs['__select'] = sel = attrs_map[sel]['__select']
     label_elem = parent_of(elem, 'label')
     if ('__duplicate_id' in sel and label_elem is not None and

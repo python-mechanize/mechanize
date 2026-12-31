@@ -257,6 +257,25 @@ class MockResponse:
 
 
 class ParseTests(unittest.TestCase):  # {{{
+    def test_datalist_options_in_select(self):
+        br = mechanize.Browser()
+        br.set_html('''<form>
+            <select name="a">
+                <datalist><option>x</option></datalist><option>y</option>
+            </select>
+            <select name="b" multiple>
+                <datalist><div><option selected>x</option></div></datalist>
+                <option selected>y</option>
+            </select>
+            <select name="c"><datalist><option>x</option></datalist></select>
+            <datalist><select name="d"><option>x</option></select></datalist>
+        </form>''')
+        br.select_form(nr=0)
+        self.assertEqual(br.click_pairs(),
+                         [('a', 'y'), ('b', 'y'), ('d', 'x')])
+        self.assertEqual(
+            [item.name for item in br.find_control('a').items], ['y'])
+
     def test_template_contents(self):
         br = mechanize.Browser()
         br.set_html('''

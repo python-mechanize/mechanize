@@ -2,6 +2,8 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, an <option> in a <datalist> inside a <select> is no
+	longer one of the options of the <select>
 	* As in browsers, <input type="range"> now always has a number between its
 	min and max that matches its step, and <input type="color"> without a
 	value is black
