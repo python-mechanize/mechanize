@@ -7,6 +7,7 @@ import copy
 import functools
 import random
 import re
+import unicodedata
 import warnings
 from io import BytesIO
 from mimetypes import guess_type
@@ -180,6 +181,32 @@ def form_charset_name(encoding):
         # forms are never sent as UTF-16
         return 'UTF-8'
     return _encoding_names.get(found.name, found.name)
+
+
+def text_direction(text):
+    """Return the direction, ltr or rtl, of the first character in text that
+    has a strong one, or None."""
+    for char in text:
+        bidi_class = unicodedata.bidirectional(char)
+        if bidi_class == 'L':
+            return 'ltr'
+        if bidi_class in ('R', 'AL'):
+            return 'rtl'
+
+
+def _add_dirname_pair(control, pairs):
+    """Add the pair asked for by the dirname attribute of control, which gives
+    the direction of its text."""
+    dirname = control.attrs.get('dirname')
+    if not dirname or not pairs:
+        return pairs
+    index, _, value = pairs[0]
+    # set by the parser, as it depends on the ancestors of the element
+    direction = control.attrs.get('__direction', 'ltr')
+    if direction == 'auto':
+        is_text = isinstance(value, unicode_type)
+        direction = (is_text and text_direction(value)) or 'ltr'
+    return pairs + [(index, dirname, direction)]
 
 
 class Missing:
@@ -704,6 +731,11 @@ class TextControl(ScalarControl):
     # sent
     _single_line = True
 
+    # as in browsers, these ignore the dirname attribute
+    _types_without_dirname = frozenset((
+        "color", "date", "datetime-local", "month", "number", "range", "time",
+        "week"))
+
     def __init__(self, type, name, attrs, index=None):
         ScalarControl.__init__(self, type, name, attrs, index)
         if self.type == "hidden":
@@ -721,6 +753,8 @@ class TextControl(ScalarControl):
                 (i, k, v.replace('\r', '').replace('\n', '')
                  if isinstance(v, unicode_type) else v)
                 for i, k, v in pairs]
+        if self.type not in self._types_without_dirname:
+            pairs = _add_dirname_pair(self, pairs)
         return pairs
 
 
@@ -1754,10 +1788,13 @@ class SubmitControl(ScalarControl):
         if not self._clicked:
             return []
         pairs = ScalarControl._totally_ordered_pairs(self)
-        if self.type == "submit" and "value" not in self.attrs:
-            # an <input> without a value attribute sends its caption, unlike a
-            # <button>. It differs between browsers, this is that of Chrome
-            pairs = [(i, k, v or "Submit") for i, k, v in pairs]
+        # a <button> has another type
+        if self.type == "submit":
+            if "value" not in self.attrs:
+                # an <input> without a value attribute sends its caption, unlike
+                # a <button>. It differs between browsers, this is that of Chrome
+                pairs = [(i, k, v or "Submit") for i, k, v in pairs]
+            pairs = _add_dirname_pair(self, pairs)
         return pairs
 
 
@@ -1808,7 +1845,7 @@ class HiddenControl(TextControl):
         # as in browsers, this name asks for the encoding of the form
         if pairs and self.name.lower() == "_charset_":
             charset = form_charset_name(self.form_encoding)
-            pairs = [(i, k, charset) for i, k, v in pairs]
+            pairs[0] = pairs[0][:2] + (charset,)
         return pairs
 
 

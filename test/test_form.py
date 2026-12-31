@@ -3812,6 +3812,74 @@ class MoreFormTests(unittest.TestCase):  # {{{
             "http://example.com/")
         self.assertEqual(form.click_pairs(), [("_charset_", "x")])
 
+    def test_dirname(self):
+        def parse(controls):
+            html = '<form>%s</form>' % controls
+            return parse_file(BytesIO(html.encode("utf-8")),
+                              "http://example.com/", encoding="utf-8")[0]
+
+        def pairs(controls):
+            return parse(controls).click_pairs()
+
+        for type in ("text", "hidden", "search", "url", "tel", "email",
+                     "password", "unknown"):
+            self.assertEqual(
+                pairs('<input type="%s" name="a" dirname="d">' % type),
+                [("a", ""), ("d", "ltr")], type)
+        for control in [
+                '<input type="number" name="a" dirname="d">',
+                '<input type="range" name="a" dirname="d">',
+                '<input name="a" dirname="">']:
+            self.assertEqual(len(pairs(control)), 1, control)
+        for control in [
+                '<input dirname="d">', '<input name="a" dirname="d" disabled>',
+                '<input type="reset" name="a" dirname="d">']:
+            self.assertEqual(pairs(control), [], control)
+        # submit buttons send it only when they are used
+        self.assertEqual(
+            pairs('<input type="submit" name="a" dirname="d">'),
+            [("a", "Submit"), ("d", "ltr")])
+        self.assertEqual(
+            pairs('<button name="a" dirname="d">x</button>'), [("a", "")])
+
+        def direction(controls):
+            return dict(pairs(controls))["d"]
+
+        alef = u"\u05d0"
+        field = '<input name="a" dirname="d" %s value="%s">'
+        for expected, controls in [
+                ("rtl", field % ('dir="RTL"', "")),
+                ("ltr", field % ('dir="bogus"', alef)),
+                ("rtl", field % ('dir="auto"', "1 " + alef)),
+                ("rtl", field % ('dir="auto"', u"\u0627")),
+                ("ltr", field % ('dir="auto"', "a" + alef)),
+                ("ltr", '<div dir="rtl">%s</div>' % (
+                    field % ('dir="auto"', "1"))),
+                ("rtl", '<div dir="rtl"><p>%s</p></div>' % (field % ('', ""))),
+                ("rtl", '<div dir="rtl">%s</div>' % (
+                    field % ('dir="bogus"', ""))),
+                ("ltr", '<div dir="rtl">%s</div>' % (
+                    field % ('type="tel"', ""))),
+                ("rtl", '<div dir="auto">%s%s</div>' % (
+                    alef, field % ('', "a"))),
+                ("ltr", '<div dir="auto">a%s</div>' % (field % ('', alef))),
+                ("rtl", '<div dir="auto"><bdi>a</bdi><span dir="ltr">b</span>'
+                 '<script>c</script><!--d-->%s%s</div>' % (
+                     alef, field % ('', ""))),
+                ("rtl", '<textarea name="a" dirname="d" dir="auto">%s'
+                 '</textarea>' % alef),
+        ]:
+            self.assertEqual(direction(controls), expected, controls)
+
+        # dir="auto" follows the current value
+        form = parse(field % ('dir="auto"', ""))
+        form["a"] = alef
+        self.assertEqual(dict(form.click_pairs())["d"], "rtl")
+
+        self.assertEqual(
+            pairs('<input type="hidden" name="_charset_" dirname="d">'),
+            [("_charset_", "UTF-8"), ("d", "ltr")])
+
     def test_file_names_are_sent_without_multipart(self):
         for method in ("GET", "POST"):
             html = ('<form method="%s"><input type="file" name="f">'

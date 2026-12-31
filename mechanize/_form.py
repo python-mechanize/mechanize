@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from ._form_controls import (HTMLForm, Label, compress_whitespace,
                              form_encoding, form_enctype, form_method,
-                             normalize_line_endings)
+                             normalize_line_endings, text_direction)
 from ._request import Request
 from ._rfc3986 import clean_url, normalize_separators, urlsplit
 from ._rfc3986 import urljoin as rfc3986_urljoin
@@ -30,10 +30,10 @@ _LABEL_TEXT_EXCLUDED_SUBTREES = frozenset((
 _OPTION_TEXT_EXCLUDED_SUBTREES = frozenset(('script', 'template'))
 
 
-def element_text(elem, excluded):
+def element_text(elem, excluded, skip=None):
     # Return the text of elem, including text inside nested elements, in
     # document order. Comments are ignored, as is the text inside elements
-    # whose tag is in excluded. Iterative, so that deeply nested documents
+    # whose tag is in excluded or for which skip() is true. Iterative, so that deeply nested documents
     # cannot exhaust the recursion limit.
     ans = []
     if elem.text:
@@ -49,7 +49,8 @@ def element_text(elem, excluded):
                 ans.append(tail)
             continue
         if (is_string(child.tag) and
-                child.tag.lower() not in excluded):
+                child.tag.lower() not in excluded and
+                not (skip is not None and skip(child))):
             if child.text:
                 ans.append(child.text)
             stack.append((iter(child), child.tail))
@@ -139,6 +140,17 @@ def resolve_base_url(root, document_url):
         # A relative URL cannot be resolved against eg about:blank
         return document_url
     return rfc3986_urljoin(document_url, href)
+
+
+# The text inside these elements does not decide the direction of an element
+# with dir="auto" that contains them
+_DIRECTION_EXCLUDED_SUBTREES = frozenset((
+    'bdi', 'script', 'style', 'template', 'textarea'))
+
+
+def _dir_attribute(elem):
+    value = (elem.get('dir') or '').lower()
+    return value if value in ('ltr', 'rtl', 'auto') else None
 
 
 def parse_control(elem, parent_of, label_text_of, default_type='text'):
@@ -296,6 +308,34 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
             if q.tag.lower() == parent_name:
                 return q
 
+    auto_directions = {}
+
+    def direction_of(control_elem):
+        # The direction of an <input> or <textarea> as defined by the HTML
+        # standard. auto means that it depends on the value of the control.
+        value = _dir_attribute(control_elem)
+        if value is not None:
+            return value
+        if (control_elem.tag.lower() == 'input' and
+                control_elem.get('type', '').lower() == 'tel'):
+            return 'ltr'
+        q = control_elem
+        while True:
+            parent = parent_map.get(q)
+            # the parent of the top of a shadow tree is the host of the tree
+            q = parent_map.get(tree_of.get(q)) if parent is None else parent
+            if q is None:
+                return 'ltr'
+            value = _dir_attribute(q)
+            if value == 'auto' or (value is None and q.tag.lower() == 'bdi'):
+                if q not in auto_directions:
+                    text = element_text(
+                        q, _DIRECTION_EXCLUDED_SUBTREES, _dir_attribute)
+                    auto_directions[q] = text_direction(text) or 'ltr'
+                return auto_directions[q]
+            if value is not None:
+                return value
+
     forms_map = {}
     for form_elem in form_elems:
         name = form_elem.get('name') or None
@@ -360,6 +400,8 @@ def parse_forms(root, base_url, request_class=None, select_default=False, encodi
                 control_attrs = attrs['__select'] if q == 'select' else attrs
                 control_attrs.setdefault('disabled', 'disabled')
             attrs_map[elem] = attrs
+            if q in ('input', 'textarea') and attrs.get('dirname'):
+                attrs['__direction'] = direction_of(elem)
             key = tree_of.get(elem), elem.get('id')
             if q != 'option' and id_owners.get(key, elem) is not elem:
                 control_attrs = attrs['__select'] if q == 'select' else attrs
