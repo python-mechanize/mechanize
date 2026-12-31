@@ -4,6 +4,8 @@ import codecs
 import copy
 import re
 
+import webencodings
+
 from ._form import _iter_elements, parse_forms, resolve_base_url
 from ._headersutil import is_html as _is_html
 from ._headersutil import split_header_words
@@ -11,6 +13,11 @@ from ._rfc3986 import clean_url, urljoin
 from .polyglot import is_string
 
 DEFAULT_ENCODING = "utf-8"
+
+# from the names of Python's codecs to those of browsers
+_browser_names = {
+    webencodings.lookup(name).codec_info.name: name
+    for name in webencodings.LABELS.values()}
 
 
 def parser_missed_declaration(raw):
@@ -39,8 +46,9 @@ def find_declared_encoding(root, raw):
                 r'''charset\s*=\s*(?:["']\s*)?([^\s;"']+)''',
                 meta.get('content', ''), flags=re.IGNORECASE)
             encoding = m and m.group(1)
-        if encoding and is_text_encoding(encoding.strip()):
-            return encoding.strip()
+        encoding = encoding and find_text_encoding(encoding.strip())
+        if encoding:
+            return encoding
     # the parsers drop the XML declaration
     prefix = raw[:50*1024]
     if isinstance(prefix, bytes):
@@ -48,8 +56,8 @@ def find_declared_encoding(root, raw):
     m = re.search(
         r'''<\?[^<>]+?encoding\s*=\s*['"]([^'"<>]*)['"]''',
         prefix, flags=re.IGNORECASE)
-    if m is not None and is_text_encoding(m.group(1)):
-        return m.group(1)
+    if m is not None:
+        return find_text_encoding(m.group(1))
 
 
 def elem_text(elem):
@@ -94,6 +102,18 @@ def is_text_encoding(name):
         return False
 
 
+def find_text_encoding(name):
+    """Return a name of the encoding that Python knows, or None."""
+    if is_text_encoding(name):
+        return name
+    # browsers know more names than Python, for example x-sjis
+    encoding = webencodings.lookup(name)
+    if encoding is not None:
+        for name in (encoding.name, encoding.codec_info.name):
+            if is_text_encoding(name):
+                return name
+
+
 def find_bom_encoding(raw):
     for bom, encoding in (
         (codecs.BOM_UTF8, 'utf-8'),
@@ -117,8 +137,9 @@ def get_encoding_from_response(response, verify=True):
                     if k.lower() == "charset" and v is not None:
                         if not verify:
                             return v
-                        if is_text_encoding(v):
-                            return v
+                        encoding = find_text_encoding(v)
+                        if encoding is not None:
+                            return encoding
 
 
 class EncodingFinder:
@@ -207,7 +228,9 @@ def content_parser(data,
         kw = {'namespaceHTMLElements': False}
         if isinstance(data, bytes):
             if transport_encoding:
-                kw['transport_encoding'] = transport_encoding
+                # html5lib only knows the names that browsers know
+                kw['transport_encoding'] = _browser_names.get(
+                    transport_encoding, transport_encoding)
             # html5lib otherwise assumes windows-1252, but keep that for data
             # that is not valid in the default encoding
             if can_decode(data, default_encoding):
