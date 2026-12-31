@@ -60,14 +60,26 @@ _windows_codecs = {
     codec: _unused_bytes(codec) for codec in ('cp874', 'cp1252', 'cp1254')}
 
 
+# characters for which the bytes that browsers send differ from those of the
+# big5hkscs codec
+_big5_overrides = {
+    # Python cannot encode the euro sign
+    u'\u20ac': b'\xa3\xe1',
+    # the box drawing arcs have other places in Big5 than the HKSCS ones
+    u'\u256d': b'\xa2\x7e',
+    u'\u256e': b'\xa2\xa1',
+    u'\u256f': b'\xa2\xa3',
+    u'\u2570': b'\xa2\xa2',
+}
+
+
 def encode_big5(text):
     """Encode text as Big5 the way browsers do."""
     ans = []
     for char in text:
         encoded = char.encode('big5hkscs', 'xmlcharrefreplace')
-        if char == u'\u20ac':
-            # Python cannot encode the euro sign
-            encoded = b'\xa3\xe1'
+        if char in _big5_overrides:
+            encoded = _big5_overrides[char]
         elif len(encoded) == 2 and encoded < b'\xa1':
             # browsers can read these additions of HKSCS, but don't send them
             encoded = char.encode('ascii', 'xmlcharrefreplace')

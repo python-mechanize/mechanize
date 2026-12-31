@@ -495,6 +495,7 @@ class BrowserTests(TestCase):
             ("tis-620", u"\x81", "q=%81"),
             ("windows-1254", u"\x81", "q=%81"),
             ("windows-874", u"\x81", "q=%81"),
+            ("big5", u"\u256d\u256e\u256f\u2570", "q=%A2~%A2%A1%A2%A3%A2%A2"),
             # characters that cannot be encoded become character references
             ("iso-8859-1", u"a\u65e5", "q=a%26%2326085%3B"),
             ("windows-1251", u"\xe9", "q=%26%23233%3B"),
