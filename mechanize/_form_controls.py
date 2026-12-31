@@ -47,6 +47,19 @@ _larger_encodings = {
 }
 
 
+def _unused_bytes(codec):
+    chars = u''.join(
+        chr(i) for i in range(0x80, 0xa0)
+        if not bytes((i,)).decode(codec, 'ignore'))
+    return re.compile(u'([%s])' % chars)
+
+
+# Unlike Python, the browser versions of these also map their unused bytes to
+# the control characters with the same numbers
+_windows_codecs = {
+    codec: _unused_bytes(codec) for codec in ('cp874', 'cp1252', 'cp1254')}
+
+
 def encode_big5(text):
     """Encode text as Big5 the way browsers do."""
     ans = []
@@ -83,15 +96,15 @@ def encode_form_value(value, encoding):
         return b'\x80'.join(
             part.encode(name, 'xmlcharrefreplace')
             for part in value.split(u'\u20ac'))
-    if name not in ('ascii', 'iso8859-1', 'cp1252'):
+    if name in ('ascii', 'iso8859-1'):
+        # browsers use windows-1252 for these
+        name = 'cp1252'
+    if name not in _windows_codecs:
         return value.encode(name, 'xmlcharrefreplace')
-    # browsers use windows-1252 for all of these. Unlike Python, their version
-    # of it also maps the five bytes that are otherwise unused to the control
-    # characters with the same numbers.
-    parts = re.split(u'([\x81\x8d\x8f\x90\x9d])', value)
+    parts = _windows_codecs[name].split(value)
     return b''.join(
         part.encode('latin-1') if i % 2 else
-        part.encode('cp1252', 'xmlcharrefreplace')
+        part.encode(name, 'xmlcharrefreplace')
         for i, part in enumerate(parts))
 
 
