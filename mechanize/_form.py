@@ -144,7 +144,8 @@ def resolve_base_url(root, document_url):
 def parse_control(elem, parent_of, label_text_of, default_type='text'):
     attrs = dict(elem.attrib)
     label_elem = parent_of(elem, 'label')
-    if label_elem is not None:
+    # A label with an explicit target does not label a different nested control.
+    if label_elem is not None and label_elem.get('for') in (None, elem.get('id')):
         lt = label_text_of(label_elem)
         if lt is not None:
             attrs["__label"] = lt

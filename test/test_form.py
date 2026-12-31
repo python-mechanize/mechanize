@@ -3460,6 +3460,16 @@ class MoreFormTests(unittest.TestCase):  # {{{
         self.assertRaises(ItemNotFoundError, ctl.get, id="4")
         self.assertRaises(ItemNotFoundError, ctl.get, id="4")
 
+    def test_explicit_label_for_another_control(self):
+        form = parse_file(BytesIO('''<form>
+<label for="target">City <input name="other" id="other"></label>
+<input name="city" id="target">
+<label for="missing">Region <input name="region"></label>
+</form>'''), 'http://example.com/')[0]
+        self.assertEqual(form.find_control('other').get_labels(), [])
+        self.assertEqual(form.find_control('region').get_labels(), [])
+        self.assertEqual(form.find_control(label='City').name, 'city')
+
     def test_label_nested_inline_text(self):
         # explicit label using for=
         form = parse_file(BytesIO('''<form>
