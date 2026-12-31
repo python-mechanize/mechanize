@@ -2,6 +2,12 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, when several elements have the same id, a form
+	attribute now refers to the first of them. If that element is not a
+	form, the control belongs to no form
+	* With html5-parser installed, pages in legacy encodings are now decoded
+	as browsers decode them, instead of raising errors for characters that
+	the declared encoding lacks or for damaged characters
 	* As in browsers, forms encoded in Shift_JIS, EUC-KR, Big5, ISO-8859-9,
 	ISO-8859-11 or TIS-620 are now sent using the larger versions of these
 	encodings, so that characters such as most Korean syllables are no longer
