@@ -1499,7 +1499,10 @@ class BrowserTests(TestCase):
         req = mechanize.Request(url)
         req.add_header('Accept-Encoding', 'moo, *')
         req = p.https_request(req)
-        self.assertEqual(req.get_header('Accept-Encoding'), 'moo, *, ' + requested)
+        # the caller's header is unchanged, the one that is sent has more
+        self.assertEqual(req.get_header('Accept-Encoding'), 'moo, *')
+        self.assertEqual(req.unredirected_hdrs['Accept-Encoding'],
+                         'moo, *, ' + requested)
         data = os.urandom(1024 * 1024)
         cdata = b''.join(compress_readable_output(BytesIO(data)))
         r = MockResponse(
@@ -1644,6 +1647,47 @@ class BrowserTests(TestCase):
             # the error does not go away on reading again
             for i in range(2):
                 self.assertRaisesRegex(ValueError, 'corrupted', r.read)
+
+    def test_zstd_only_for_secure_origins(self):
+        p = HTTPGzipProcessor(request_gzip=True)
+        secure = 'gzip, deflate' + (', zstd' if zstd else '')
+        insecure = 'gzip, deflate'
+        for url, expected in (
+            ('https://example.com/', secure),
+            ('http://localhost:8000/', secure),
+            ('http://a.localhost./', secure),
+            ('http://127.1.2.3/', secure),
+            ('http://[::1]:80/', secure),
+            ('http://example.com/', insecure),
+            ('http://192.168.1.5/', insecure),
+            ('http://localhost.example.com/', insecure),
+            ('http://127.0.0.1.example.com/', insecure),
+        ):
+            req = p.http_request(mechanize.Request(url))
+            self.assertEqual(req.get_header('Accept-Encoding'), expected, url)
+
+        # the codings are chosen again for the target of a redirect
+        for value, sent in ((None, insecure), ('br', 'br, ' + insecure)):
+            req = mechanize.Request('https://example.com/')
+            if value:
+                req.add_header('Accept-Encoding', value)
+            req = p.https_request(req)
+            new = mechanize.HTTPRedirectHandler().redirect_request(
+                req, BytesIO(), 302, 'Found', {}, 'http://example.com/')
+            new = p.http_request(new)
+            headers = dict(new.headers)
+            headers.update(new.unredirected_hdrs)
+            self.assertEqual(headers['Accept-Encoding'], sent)
+
+    @skipUnless(zstd, 'needs compression.zstd')
+    def test_zstd_from_insecure_origin_is_not_decoded(self):
+        url = 'http://example.com/'
+        data = zstd.compress(b'payload')
+        r = mechanize.make_response(
+            data, [('Content-Encoding', 'zstd')], url).wrapped
+        r = HTTPGzipProcessor().http_response(mechanize.Request(url), r)
+        self.assertEqual(r.read(), data)
+        self.assertEqual(r.info().getheaders('Content-Encoding'), ['zstd'])
 
     def test_gzip_empty_stream(self):
         compressed = b''.join(compress_readable_output(BytesIO(b'')))

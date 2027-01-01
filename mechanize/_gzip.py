@@ -1,11 +1,14 @@
 from __future__ import absolute_import
 
+import ipaddress
 import struct
 import zlib
 from io import BytesIO
 from io import DEFAULT_BUFFER_SIZE
+from urllib.parse import urlsplit
 
 from ._response import normalize_read_size
+from ._headersutil import normalize_header_name
 from ._urllib2_fork import BaseHandler
 
 try:
@@ -303,12 +306,29 @@ if zstd is not None:
 # Codings that cannot be undone here. Any other coding, such as identity or a
 # misspelling, is ignored when looking for ones that can be, as in Firefox.
 OTHER_CODINGS = frozenset(('br', 'compress', 'x-compress', 'zstd'))
+# Codings that browsers use only with secure origins
+SECURE_ONLY_CODINGS = frozenset(('zstd',))
+
+
+def is_secure_origin(url):
+    """Whether browsers consider url secure: https, or this computer."""
+    parts = urlsplit(url)
+    if parts.scheme == 'https':
+        return True
+    host = (parts.hostname or '').rstrip('.')
+    if host == 'localhost' or host.endswith('.localhost'):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:  # not an IP address
+        return False
 
 
 class HTTPGzipProcessor(BaseHandler):
     """Decompress responses with the gzip, deflate or zstd content codings.
 
-    zstd needs Python 3.14 or newer.
+    zstd needs Python 3.14 or newer and, as in browsers, is used only with
+    secure origins: https URLs, and this computer.
 
     If request_gzip is true, ask servers to use them.
     """
@@ -322,15 +342,23 @@ class HTTPGzipProcessor(BaseHandler):
 
     def http_request(self, request):
         if self.request_gzip:
-            existing = [
-                x.strip().lower()
-                for x in request.get_header('Accept-Encoding', '').split(',')
+            name = normalize_header_name('Accept-Encoding')
+            # request.headers holds what the caller set, which is kept on
+            # redirects
+            value = request.headers.get(name, request.get_header(name, ''))
+            existing = [x.strip().lower() for x in value.split(',')]
+            secure = is_secure_origin(request.get_full_url())
+            missing = [
+                x for x in REQUESTED_CODINGS
+                if x not in existing and
+                (secure or x not in SECURE_ONLY_CODINGS)
             ]
-            missing = [x for x in REQUESTED_CODINGS if x not in existing]
             if missing:
                 existing.extend(missing)
-                request.add_header("Accept-Encoding",
-                                   ', '.join(filter(None, existing)))
+                # Sent instead of the caller's value. Not kept on redirects, as
+                # the codings depend on the URL.
+                request.add_unredirected_header(
+                    name, ', '.join(filter(None, existing)))
         return request
 
     def http_response(self, request, response):
@@ -342,11 +370,13 @@ class HTTPGzipProcessor(BaseHandler):
             for coding in header.split(',')
             if coding.strip().lower() not in ('', 'identity')
         ]
+        secure = is_secure_origin(request.get_full_url())
         decoded = False
         # Codings are listed in the order they were applied (RFC 9110, 8.4)
         for i in reversed(range(len(encodings))):
             coding = encodings[i].lower()
-            if coding in DECOMPRESSORS:
+            if (coding in DECOMPRESSORS and
+                    (secure or coding not in SECURE_ONLY_CODINGS)):
                 response._set_fp(DECOMPRESSORS[coding](response.fp))
                 del encodings[i]
                 decoded = True
