@@ -1696,7 +1696,7 @@ class HandlerTests(mechanize._testcase.TestCase):
     def test_redirect_dropping_the_body_drops_its_headers(self):
         h = HTTPRedirectHandler()
         o = h.parent = MockOpener()
-        for code in 301, 302, 303:
+        for code in 301, 302, 303, "refresh":
             req = Request("http://example.com/a", b"some=data", headers={
                 "Content-Type": "application/x-www-form-urlencoded",
                 "Content-Length": "9",
@@ -1710,13 +1710,24 @@ class HandlerTests(mechanize._testcase.TestCase):
             for name in "Content-Type", "Content-Length", "Content-Encoding":
                 self.assertFalse(o.req.has_header(name), (code, name))
             self.assertEqual(o.req.get_header("X-test"), "kept")
-        # 307 keeps the body, so its headers are kept too
+        # 307 and 308 keep the body, so its headers are kept too
+        for code in 307, 308:
+            req = Request("http://example.com/a", b"some=data", headers={
+                "Content-Type": "text/plain", "Content-Length": "9"})
+            h.http_error_302(req, MockFile(), code, "Blah",
+                             http_message({"location": "/b"}))
+            self.assertEqual(o.req.get_data(), b"some=data")
+            self.assertEqual(o.req.get_header("Content-type"), "text/plain")
+            self.assertEqual(o.req.get_header("Content-length"), "9")
+        # a redirect to another origin drops the credentials as well
         req = Request("http://example.com/a", b"some=data", headers={
-            "Content-Type": "text/plain", "Content-Length": "9"})
-        h.http_error_302(req, MockFile(), 307, "Blah",
-                         http_message({"location": "/b"}))
-        self.assertEqual(o.req.get_header("Content-type"), "text/plain")
-        self.assertEqual(o.req.get_header("Content-length"), "9")
+            "Authorization": "Basic x", "Cookie": "a=1",
+            "Content-Type": "text/plain", "X-Test": "kept"})
+        h.http_error_302(req, MockFile(), 302, "Blah",
+                         http_message({"location": "http://other.test/"}))
+        for name in "Authorization", "Cookie", "Content-Type":
+            self.assertFalse(o.req.has_header(name), name)
+        self.assertEqual(o.req.get_header("X-test"), "kept")
 
     def test_307_resends_body_across_hops_and_origins(self):
         h = HTTPRedirectHandler()

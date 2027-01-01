@@ -2,6 +2,9 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, headers such as Content-Type and Content-Length are no
+	longer sent on when a redirect drops the request body. A Content-Length
+	set by the caller could make the server wait for a body that never came
 	* As in browsers, a cookie that is set and then deleted by the same
 	response is no longer kept. This also lets Browser.set_cookie() delete a
 	cookie that an earlier call added
