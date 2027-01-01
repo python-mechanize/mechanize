@@ -609,6 +609,12 @@ class HTTPDefaultErrorHandler(BaseHandler):
 
 
 _CROSS_ORIGIN_STRIP_HEADERS = frozenset(('authorization', 'cookie'))
+# Headers describing a request body, removed when a redirect drops the
+# body (the fetch specification's body header list, plus the length and
+# transfer encoding of the body that is no longer sent)
+_BODY_STRIP_HEADERS = frozenset((
+    'content-encoding', 'content-language', 'content-length',
+    'content-location', 'content-type', 'transfer-encoding'))
 _DEFAULT_PORTS = {'http': 80, 'https': 443}
 
 
@@ -679,16 +685,24 @@ class HTTPRedirectHandler(BaseHandler):
             # TODO: really refresh redirections should be visiting; tricky to
             # fix
             response_headers = headers
-            headers = req.headers
-            if not _same_origin(req.get_full_url(), newurl):
-                # Do not leak credentials set by the caller to a different
-                # origin
-                headers = OrderedDict(
-                    (k, v) for k, v in iteritems(req.headers)
-                    if k.lower() not in _CROSS_ORIGIN_STRIP_HEADERS)
             # 307 and 308 require the request to be repeated with its body
             data = req.get_data() if (
                 code in (307, 308) and m == "POST") else None
+            strip_headers = set()
+            if not _same_origin(req.get_full_url(), newurl):
+                # Do not leak credentials set by the caller to a different
+                # origin
+                strip_headers |= _CROSS_ORIGIN_STRIP_HEADERS
+            if data is None and req.get_data() is not None:
+                # The body is dropped, so headers describing it must not
+                # be sent either: a stale Content-Length would make the
+                # server wait for a body that never arrives
+                strip_headers |= _BODY_STRIP_HEADERS
+            headers = req.headers
+            if strip_headers:
+                headers = OrderedDict(
+                    (k, v) for k, v in iteritems(req.headers)
+                    if k.lower() not in strip_headers)
             if data is not None and not isinstance(
                     data, (bytes, str, bytearray, memoryview)):
                 # a file or iterator has already been consumed
