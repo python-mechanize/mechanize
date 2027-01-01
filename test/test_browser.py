@@ -522,6 +522,20 @@ class BrowserTests(TestCase):
         self.assertEqual(
             [(c.name, c.domain) for c in b.cookiejar], [("b", "set.test")])
 
+    def test_set_cookie_deletes_cookie(self):
+        b = mechanize.Browser()
+        self.addCleanup(b.close)
+        b.set_html("", "http://set.test/")
+        b.set_cookie("a=1")
+        b.set_cookie("b=2")
+        b.set_cookie("a=; max-age=0")
+        self.assertEqual([c.name for c in b.cookiejar], ["b"])
+        # and it can be set again
+        b.set_cookie("a=3")
+        self.assertEqual(
+            sorted((c.name, c.value) for c in b.cookiejar),
+            [("a", "3"), ("b", "2")])
+
     def test_set_html_keeps_url_of_current_page(self):
         html = '<a href="next">next</a>'
         b = TestBrowser()

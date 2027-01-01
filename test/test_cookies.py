@@ -492,7 +492,9 @@ class CookieTests(unittest.TestCase):
                     self.assertEqual(interact_netscape(jar, url), expected)
                     # also when the jar has the cookie from before
                     jar = jar_class()
-                    interact_netscape(jar, url, headers[0].replace("1", "0"))
+                    earlier = next(h for h in headers if h.startswith("a=1"))
+                    interact_netscape(
+                        jar, url, earlier.replace("a=1", "a=0"))
                     interact_netscape(jar, url, *headers)
                     self.assertEqual(interact_netscape(jar, url), expected)
 

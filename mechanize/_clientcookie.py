@@ -125,6 +125,8 @@ class _AttributeNormalizer:
             name, value, standard, rest = tup
             if standard.pop("expires", None) is None:
                 continue
+            # Without the expiry date this is no longer a deletion, so we get
+            # the cookie that it deletes, with the default domain and path
             deleted = self._cookie_from_cookie_tuple(tup, request)
             if deleted is not None:
                 cookies = [
