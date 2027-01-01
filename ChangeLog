@@ -2,6 +2,9 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* Responses with the deflate content coding are now decompressed, as in
+	browsers. Code that decompressed them itself must stop doing so.
+	set_request_gzip(True) now asks for deflate as well as gzip
 	* As in browsers, sharp s, final sigma and zero width (non-)joiners are
 	kept in host names, so that http://faß.de/ is no longer read as
 	http://fass.de/

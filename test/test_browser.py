@@ -1493,11 +1493,11 @@ class BrowserTests(TestCase):
         self.assertIsNone(req.get_header('Accept-Encoding'))
         p.request_gzip = True
         req = p.https_request(mechanize.Request(url))
-        self.assertEqual(req.get_header('Accept-Encoding'), 'gzip')
+        self.assertEqual(req.get_header('Accept-Encoding'), 'gzip, deflate')
         req = mechanize.Request(url)
         req.add_header('Accept-Encoding', 'moo, *')
         req = p.https_request(req)
-        self.assertEqual(req.get_header('Accept-Encoding'), 'moo, *, gzip')
+        self.assertEqual(req.get_header('Accept-Encoding'), 'moo, *, gzip, deflate')
         data = os.urandom(1024 * 1024)
         cdata = b''.join(compress_readable_output(BytesIO(data)))
         r = MockResponse(
@@ -1533,11 +1533,13 @@ class BrowserTests(TestCase):
             ([], payload, payload, [], False),
             (['other-gzip'], payload, payload, ['other-gzip'], False),
             (['X-GZip'], compressed, payload, [], True),
-            (['deflate, GZip'], layered, deflated, ['deflate'], True),
-            (['gzip, deflate'], zlib.compress(compressed),
-             zlib.compress(compressed), ['gzip, deflate'], False),
+            (['deflate, GZip'], layered, payload, [], True),
+            (['br, gzip'], compressed, payload, ['br'], True),
+            (['gzip, deflate'], zlib.compress(compressed), payload, [], True),
+            (['DeFlate'], deflated, payload, [], True),
+            (['x-deflate'], deflated, deflated, ['x-deflate'], False),
             (['deflate, ,gzip', 'x-gzip'], gzip.compress(layered, mtime=0),
-             deflated, ['deflate'], True),
+             payload, [], True),
             (['gzip, identity'], compressed, payload, [], True),
             (['identity', 'gzip'], compressed, payload, [], True),
             (['gzip, foo'], compressed, payload, ['foo'], True),
@@ -1560,6 +1562,42 @@ class BrowserTests(TestCase):
                                      length)
                 finally:
                     r.close()
+
+    def test_deflate_content_encoding(self):
+        url = 'https://example.com/'
+
+        def response(data):
+            r = mechanize.make_response(
+                data, [('Content-Encoding', 'deflate')], url).wrapped
+            r = HTTPGzipProcessor().https_response(mechanize.Request(url), r)
+            self.addCleanup(r.close)
+            return r
+
+        payload = b''.join(b'line %d\n' % i for i in range(2000))
+        wrapped = zlib.compress(payload)
+        compressor = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+        bare = compressor.compress(payload) + compressor.flush()
+
+        # the expected results are those of Chromium and Firefox
+        for data in (wrapped, bare, wrapped[:-4], wrapped + b'junk' * 500,
+                     bare + b'j'):
+            self.assertEqual(response(data).read(), payload)
+            self.assertEqual(b''.join(iter(response(data).readline, b'')),
+                             payload)
+            r = response(data)
+            self.assertEqual(b''.join(iter(lambda: r.read(7), b'')), payload)
+        for data in (wrapped[:len(wrapped) // 2], bare[:len(bare) // 2]):
+            partial = response(data).read()
+            self.assertTrue(partial)
+            self.assertTrue(payload.startswith(partial))
+        for data in (b'', b'x', wrapped[:2]):
+            self.assertEqual(response(data).read(), b'')
+        bad_checksum = wrapped[:-1] + bytes([wrapped[-1] ^ 1])
+        for data in (bad_checksum, payload, bare + b'junk', bare + bare):
+            r = response(data)
+            # the error does not go away on reading again
+            for i in range(2):
+                self.assertRaisesRegex(ValueError, 'corrupted', r.read)
 
     def test_gzip_empty_stream(self):
         compressed = b''.join(compress_readable_output(BytesIO(b'')))

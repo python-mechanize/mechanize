@@ -55,70 +55,31 @@ def read_amt(f, amt):
     return ans
 
 
-class UnzipWrapper:
+class DecompressingReader:
+    """A file of the data that is compressed in the file fp.
+
+    Subclasses implement _decompress_chunk(), which returns the next piece of
+    data and sets _is_fully_read after the last one.
+    """
+
     def __init__(self, fp):
-        self.__decoder = zlib.decompressobj(-zlib.MAX_WBITS)
         # decompressed data not yet returned
         self.__data = BytesIO()
-        self.__crc = zlib.crc32(b'') & CRC_MASK
-        self.__fp = fp
-        self.__size = 0
-        self.__is_fully_read = False
-        self.__has_trailing_data = False
+        self._fp = fp
+        self._is_fully_read = False
 
     def read(self, sz=-1):
         sz = normalize_read_size(sz)
         ans = [self.__data.read(sz)]
         amt_read = len(ans[0])
-        while not self.__is_fully_read and (sz < 0 or amt_read < sz):
-            chunk = self.__decompress_chunk()
+        while not self._is_fully_read and (sz < 0 or amt_read < sz):
+            chunk = self._decompress_chunk()
             ans.append(chunk)
             amt_read += len(chunk)
 
         ans = b''.join(ans)
         if len(ans) > sz and sz > -1:
             ans, self.__data = ans[:sz], BytesIO(ans[sz:])
-        return ans
-
-    def __decompress_chunk(self):
-        # The offending data has been consumed from the underlying file, so
-        # it cannot be detected again, the error has to be remembered.
-        if self.__has_trailing_data:
-            raise ValueError('unsupported trailing data after gzip stream')
-        ans = b''
-        if not self.__decoder.unused_data:
-            chunk = self.__fp.read(1024)
-            if not chunk:
-                raise ValueError(
-                    'unexpected end of compressed gzip data,'
-                    ' before reading trailer')
-            ans = self.__decoder.decompress(chunk)
-            self.__size += len(ans)
-            self.__crc = zlib.crc32(ans, self.__crc)
-
-        if self.__decoder.unused_data:
-            # End of compressed stream reached
-            tail = self.__decoder.unused_data
-            if len(tail) < 8:
-                tail += read_amt(self.__fp, 8 - len(tail))
-            # Allow zero padding after the trailer, as the gzip module
-            # does. Other data, such as further gzip members, is not
-            # supported, so fail rather than silently truncate.
-            extra = tail[8:]
-            while True:
-                if extra.strip(b'\0'):
-                    self.__has_trailing_data = True
-                    raise ValueError(
-                        'unsupported trailing data after gzip stream')
-                extra = self.__fp.read(DEFAULT_BUFFER_SIZE)
-                if not extra:
-                    break
-            # check CRC, ignore size mismatch
-            crc, size = struct.unpack(b'<LL', tail[:8])
-            if (crc & CRC_MASK) != (self.__crc & CRC_MASK):
-                raise ValueError(
-                    'gzip stream is corrupted, CRC does not match')
-            self.__is_fully_read = True
         return ans
 
     def readline(self, sz=-1):
@@ -130,9 +91,9 @@ class UnzipWrapper:
             ans.append(line)
             amt_read += len(line)
             if (line.endswith(b'\n') or -1 < sz <= amt_read
-                    or self.__is_fully_read):
+                    or self._is_fully_read):
                 return b''.join(ans)
-            self.__data = BytesIO(self.__decompress_chunk())
+            self.__data = BytesIO(self._decompress_chunk())
 
     def readlines(self, sizehint=-1):
         sizehint = normalize_read_size(sizehint)
@@ -146,10 +107,10 @@ class UnzipWrapper:
         return lines
 
     def close(self):
-        self.__fp.close()
+        self._fp.close()
 
     def fileno(self):
-        return self.__fp.fileno()
+        return self._fp.fileno()
 
     def __iter__(self):
         return self
@@ -160,6 +121,108 @@ class UnzipWrapper:
             raise StopIteration()
         return ans
     next = __next__
+
+
+class UnzipWrapper(DecompressingReader):
+    """Decompress gzip data, after its header."""
+
+    def __init__(self, fp):
+        DecompressingReader.__init__(self, fp)
+        self.__decoder = zlib.decompressobj(-zlib.MAX_WBITS)
+        self.__crc = zlib.crc32(b'') & CRC_MASK
+        self.__size = 0
+        self.__has_trailing_data = False
+
+    def _decompress_chunk(self):
+        # The offending data has been consumed from the underlying file, so
+        # it cannot be detected again, the error has to be remembered.
+        if self.__has_trailing_data:
+            raise ValueError('unsupported trailing data after gzip stream')
+        ans = b''
+        if not self.__decoder.unused_data:
+            chunk = self._fp.read(1024)
+            if not chunk:
+                raise ValueError(
+                    'unexpected end of compressed gzip data,'
+                    ' before reading trailer')
+            ans = self.__decoder.decompress(chunk)
+            self.__size += len(ans)
+            self.__crc = zlib.crc32(ans, self.__crc)
+
+        if self.__decoder.unused_data:
+            # End of compressed stream reached
+            tail = self.__decoder.unused_data
+            if len(tail) < 8:
+                tail += read_amt(self._fp, 8 - len(tail))
+            # Allow zero padding after the trailer, as the gzip module
+            # does. Other data, such as further gzip members, is not
+            # supported, so fail rather than silently truncate.
+            extra = tail[8:]
+            while True:
+                if extra.strip(b'\0'):
+                    self.__has_trailing_data = True
+                    raise ValueError(
+                        'unsupported trailing data after gzip stream')
+                extra = self._fp.read(DEFAULT_BUFFER_SIZE)
+                if not extra:
+                    break
+            # check CRC, ignore size mismatch
+            crc, size = struct.unpack(b'<LL', tail[:8])
+            if (crc & CRC_MASK) != (self.__crc & CRC_MASK):
+                raise ValueError(
+                    'gzip stream is corrupted, CRC does not match')
+            self._is_fully_read = True
+        return ans
+
+
+def is_zlib_header(data):
+    # RFC 1950: the method is deflate, with a window of at most 32K, and the
+    # two bytes are a multiple of 31
+    return (len(data) >= 2 and data[0] & 0x0f == 8 and data[0] >> 4 <= 7 and
+            (data[0] << 8 | data[1]) % 31 == 0)
+
+
+class InflateWrapper(DecompressingReader):
+    """Decompress data with the deflate content coding, as browsers do.
+
+    That is the zlib format, but some servers send a bare deflate stream,
+    which is decoded by putting a zlib header in front of it. As in browsers,
+    a truncated stream is not an error and data after the stream is ignored.
+    For a bare stream, the four bytes after it are read as the checksum of the
+    zlib format, so that much other data is an error.
+    """
+
+    def __init__(self, fp):
+        DecompressingReader.__init__(self, fp)
+        self.__decoder = zlib.decompressobj()
+        self.__started = False
+        self.__error = None
+
+    def _decompress_chunk(self):
+        # data has been lost, so this must not look like a truncated stream
+        if self.__error is not None:
+            raise ValueError(self.__error)
+        chunk = self._fp.read(1024)
+        if not self.__started:
+            while len(chunk) == 1:
+                more = self._fp.read(1024)
+                if not more:
+                    break
+                chunk += more
+            if not is_zlib_header(chunk):
+                chunk = b'\x78\x9c' + chunk
+            self.__started = True
+        elif not chunk:
+            self._is_fully_read = True
+            return b''
+        try:
+            ans = self.__decoder.decompress(chunk)
+        except zlib.error as err:
+            self.__error = 'deflate stream is corrupted: %s' % err
+            raise ValueError(self.__error)
+        if self.__decoder.eof:
+            self._is_fully_read = True
+        return ans
 
 
 def create_gzip_decompressor(zipped_file):
@@ -186,13 +249,21 @@ def create_gzip_decompressor(zipped_file):
     return UnzipWrapper(zipped_file)
 
 
-# Codings that cannot be undone here. Anything else that is not gzip, such as
-# identity or a misspelling, is ignored when looking for gzip, as in Firefox.
-OTHER_CODINGS = frozenset(
-    ('br', 'compress', 'deflate', 'x-compress', 'x-deflate', 'zstd'))
+DECOMPRESSORS = {
+    'gzip': create_gzip_decompressor,
+    'x-gzip': create_gzip_decompressor,
+    'deflate': InflateWrapper,
+}
+# Codings that cannot be undone here. Any other coding, such as identity or a
+# misspelling, is ignored when looking for ones that can be, as in Firefox.
+OTHER_CODINGS = frozenset(('br', 'compress', 'x-compress', 'zstd'))
 
 
 class HTTPGzipProcessor(BaseHandler):
+    """Decompress responses with the gzip or deflate content codings.
+
+    If request_gzip is true, ask servers to use them.
+    """
     handler_order = 200  # response processing before HTTPEquivProcessor
 
     def __init__(self, request_gzip=False):
@@ -207,8 +278,9 @@ class HTTPGzipProcessor(BaseHandler):
                 x.strip().lower()
                 for x in request.get_header('Accept-Encoding', '').split(',')
             ]
-            if 'gzip' not in existing:
-                existing.append('gzip')
+            missing = [x for x in ('gzip', 'deflate') if x not in existing]
+            if missing:
+                existing.extend(missing)
                 request.add_header("Accept-Encoding",
                                    ', '.join(filter(None, existing)))
         return request
@@ -226,8 +298,8 @@ class HTTPGzipProcessor(BaseHandler):
         # Codings are listed in the order they were applied (RFC 9110, 8.4)
         for i in reversed(range(len(encodings))):
             coding = encodings[i].lower()
-            if coding in ('gzip', 'x-gzip'):
-                response._set_fp(create_gzip_decompressor(response.fp))
+            if coding in DECOMPRESSORS:
+                response._set_fp(DECOMPRESSORS[coding](response.fp))
                 del encodings[i]
                 decoded = True
             elif coding in OTHER_CODINGS:
