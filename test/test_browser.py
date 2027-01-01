@@ -1538,6 +1538,10 @@ class BrowserTests(TestCase):
              zlib.compress(compressed), ['gzip, deflate'], False),
             (['deflate, ,gzip', 'x-gzip'], gzip.compress(layered, mtime=0),
              deflated, ['deflate'], True),
+            (['gzip, identity'], compressed, payload, [], True),
+            (['identity', 'gzip'], compressed, payload, [], True),
+            (['gzip, foo'], compressed, payload, ['foo'], True),
+            (['gzip, br'], compressed, compressed, ['gzip, br'], False),
         )
 
         for encodings, wire_data, decoded, remaining, changed in cases:

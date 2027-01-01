@@ -186,6 +186,12 @@ def create_gzip_decompressor(zipped_file):
     return UnzipWrapper(zipped_file)
 
 
+# Codings that cannot be undone here. Anything else that is not gzip, such as
+# identity or a misspelling, is ignored when looking for gzip, as in Firefox.
+OTHER_CODINGS = frozenset(
+    ('br', 'compress', 'deflate', 'x-compress', 'x-deflate', 'zstd'))
+
+
 class HTTPGzipProcessor(BaseHandler):
     handler_order = 200  # response processing before HTTPEquivProcessor
 
@@ -214,18 +220,23 @@ class HTTPGzipProcessor(BaseHandler):
             coding.strip()
             for header in h.getheaders('Content-Encoding')
             for coding in header.split(',')
-            if coding.strip()
+            if coding.strip().lower() not in ('', 'identity')
         ]
-        # Content codings are listed in application order (RFC 9110, 8.4).
-        remaining = len(encodings)
-        while remaining and encodings[remaining - 1].lower() in ('gzip', 'x-gzip'):
-            response._set_fp(create_gzip_decompressor(response.fp))
-            remaining -= 1
-        if remaining != len(encodings):
+        decoded = False
+        # Codings are listed in the order they were applied (RFC 9110, 8.4)
+        for i in reversed(range(len(encodings))):
+            coding = encodings[i].lower()
+            if coding in ('gzip', 'x-gzip'):
+                response._set_fp(create_gzip_decompressor(response.fp))
+                del encodings[i]
+                decoded = True
+            elif coding in OTHER_CODINGS:
+                break
+        if decoded:
             del h['Content-Encoding']
             del h['Content-Length']
-            if remaining:
-                h['Content-Encoding'] = ', '.join(encodings[:remaining])
+            if encodings:
+                h['Content-Encoding'] = ', '.join(encodings)
         return response
 
     https_response = http_response
