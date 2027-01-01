@@ -7,6 +7,7 @@ import gzip
 import os
 import re
 import struct
+import zlib
 from io import BytesIO
 from unittest import TestCase, mock
 
@@ -1490,6 +1491,40 @@ class BrowserTests(TestCase):
             info={'Content-Encoding': 'GZip', 'Content-Length': '1'})
         r = p.https_response(mechanize.Request(url), r)
         self.assertEqual(r.read(), b'payload')
+
+    def test_gzip_content_encoding_layers(self):
+        url = 'https://example.com/'
+        payload = b'response data'
+        compressed = gzip.compress(payload, mtime=0)
+        deflated = zlib.compress(payload)
+        layered = gzip.compress(deflated, mtime=0)
+        cases = (
+            ([], payload, payload, [], False),
+            (['other-gzip'], payload, payload, ['other-gzip'], False),
+            (['X-GZip'], compressed, payload, [], True),
+            (['deflate, GZip'], layered, deflated, ['deflate'], True),
+            (['gzip, deflate'], zlib.compress(compressed),
+             zlib.compress(compressed), ['gzip, deflate'], False),
+            (['deflate, ,gzip', 'x-gzip'], gzip.compress(layered, mtime=0),
+             deflated, ['deflate'], True),
+        )
+
+        for encodings, wire_data, decoded, remaining, changed in cases:
+            with self.subTest(encodings=encodings):
+                headers = [('Content-Encoding', e) for e in encodings]
+                headers.append(('Content-Length', str(len(wire_data))))
+                r = mechanize.make_response(wire_data, headers, url).wrapped
+                try:
+                    r = HTTPGzipProcessor().https_response(
+                        mechanize.Request(url), r)
+                    self.assertEqual(r.read(), decoded)
+                    self.assertEqual(r.info().getheaders('Content-Encoding'),
+                                     remaining)
+                    length = [] if changed else [str(len(wire_data))]
+                    self.assertEqual(r.info().getheaders('Content-Length'),
+                                     length)
+                finally:
+                    r.close()
 
     def test_gzip_empty_stream(self):
         compressed = b''.join(compress_readable_output(BytesIO(b'')))

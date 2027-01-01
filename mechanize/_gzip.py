@@ -210,12 +210,22 @@ class HTTPGzipProcessor(BaseHandler):
     def http_response(self, request, response):
         # post-process response
         h = response.info()
-        enc_hdrs = h.getheaders("Content-encoding")
-        for enc_hdr in enc_hdrs:
-            if "gzip" in enc_hdr.lower():
-                response._set_fp(create_gzip_decompressor(response.fp))
-                del h['Content-encoding']
-                del h['Content-length']
+        encodings = [
+            coding.strip()
+            for header in h.getheaders('Content-Encoding')
+            for coding in header.split(',')
+            if coding.strip()
+        ]
+        # Content codings are listed in application order (RFC 9110, 8.4).
+        remaining = len(encodings)
+        while remaining and encodings[remaining - 1].lower() in ('gzip', 'x-gzip'):
+            response._set_fp(create_gzip_decompressor(response.fp))
+            remaining -= 1
+        if remaining != len(encodings):
+            del h['Content-Encoding']
+            del h['Content-Length']
+            if remaining:
+                h['Content-Encoding'] = ', '.join(encodings[:remaining])
         return response
 
     https_response = http_response
