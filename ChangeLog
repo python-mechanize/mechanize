@@ -2,6 +2,18 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, sharp s, final sigma and zero width (non-)joiners are
+	kept in host names, so that http://faß.de/ is no longer read as
+	http://fass.de/
+	* Opening a URL with a port and a non-ASCII host name without dots, such
+	as http://bücher:81/, now works
+	* gzip responses: the Content-Encoding codings are now undone in order.
+	Codings other than gzip are left in the header instead of being removed
+	along with it. A response with a body compressed once but labelled
+	gzip, gzip now fails, as in browsers, and labels such as gzip;q=1.0 are
+	no longer read as gzip
+	* <input type="range"> values no longer depend on the decimal context of
+	the calling program
 	* As in browsers, headers such as Content-Type and Content-Length are no
 	longer sent on when a redirect drops the request body. A Content-Length
 	set by the caller could make the server wait for a body that never came
@@ -11,7 +23,8 @@ Unreleased
 	* Links and <base> tags with a non-ASCII host name now work. The host name
 	is IDNA encoded, as it is in other URLs. Previously following such a link
 	could raise UnicodeEncodeError. Proxy bypass rules now get the encoded
-	name for links too, as they do for forms and open()
+	name for links too, as they do for forms and open(). Link.url has the
+	encoded name, so searching for links by URL needs it too
 	* A non-ASCII user name or password, or a user name with a dot in it, in
 	an ftp URL is no longer mangled
 	* As in browsers, http and https URLs can now contain a username and
