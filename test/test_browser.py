@@ -9,12 +9,13 @@ import re
 import struct
 import zlib
 from io import BytesIO
-from unittest import TestCase, mock
+from unittest import TestCase, mock, skipUnless
 
 import mechanize
 import mechanize._response
 import mechanize._testcase
-from mechanize._gzip import HTTPGzipProcessor, compress_readable_output
+from mechanize._gzip import (HTTPGzipProcessor, compress_readable_output,
+                             zstd)
 from mechanize.polyglot import (HTTPConnection, addinfourl, codepoint_to_chr,
                                 create_response_info, iteritems, quote,
                                 unicode_type)
@@ -1488,16 +1489,17 @@ class BrowserTests(TestCase):
 
     def test_gzip(self):
         p = HTTPGzipProcessor()
+        requested = 'gzip, deflate' + (', zstd' if zstd else '')
         url = "https://www.example.com/"
         req = p.https_request(mechanize.Request(url))
         self.assertIsNone(req.get_header('Accept-Encoding'))
         p.request_gzip = True
         req = p.https_request(mechanize.Request(url))
-        self.assertEqual(req.get_header('Accept-Encoding'), 'gzip, deflate')
+        self.assertEqual(req.get_header('Accept-Encoding'), requested)
         req = mechanize.Request(url)
         req.add_header('Accept-Encoding', 'moo, *')
         req = p.https_request(req)
-        self.assertEqual(req.get_header('Accept-Encoding'), 'moo, *, gzip, deflate')
+        self.assertEqual(req.get_header('Accept-Encoding'), 'moo, *, ' + requested)
         data = os.urandom(1024 * 1024)
         cdata = b''.join(compress_readable_output(BytesIO(data)))
         r = MockResponse(
@@ -1594,6 +1596,50 @@ class BrowserTests(TestCase):
             self.assertEqual(response(data).read(), b'')
         bad_checksum = wrapped[:-1] + bytes([wrapped[-1] ^ 1])
         for data in (bad_checksum, payload, bare + b'junk', bare + bare):
+            r = response(data)
+            # the error does not go away on reading again
+            for i in range(2):
+                self.assertRaisesRegex(ValueError, 'corrupted', r.read)
+
+    @skipUnless(zstd, 'needs compression.zstd')
+    def test_zstd_content_encoding(self):
+        url = 'https://example.com/'
+
+        def response(data, coding='zstd'):
+            r = mechanize.make_response(
+                data, [('Content-Encoding', coding)], url).wrapped
+            r = HTTPGzipProcessor().https_response(mechanize.Request(url), r)
+            self.addCleanup(r.close)
+            return r
+
+        def compress(data, **options):
+            c = zstd.ZstdCompressor(options={
+                getattr(zstd.CompressionParameter, k): v
+                for k, v in options.items()})
+            return c.compress(data) + c.flush()
+
+        payload = b''.join(b'line %d\n' % i for i in range(2000))
+        frame = compress(payload, checksum_flag=1)
+        skippable = b'\x50\x2a\x4d\x18\x04\x00\x00\x00abcd'
+
+        # the expected results are those of Chromium and Firefox
+        for data, expected in (
+            (frame, payload), (frame[:-4], payload), (frame * 3, payload * 3),
+            (skippable + frame + skippable + frame, payload * 2),
+            (frame + frame[:4], payload),
+            (compress(payload, window_log=23), payload),
+            (b'', b''), (frame[:4], b''), (skippable, b''),
+        ):
+            self.assertEqual(response(data).read(), expected)
+            self.assertEqual(b''.join(iter(response(data).readline, b'')),
+                             expected)
+            r = response(data)
+            self.assertEqual(b''.join(iter(lambda: r.read(7), b'')), expected)
+        self.assertEqual(
+            response(gzip.compress(frame), 'zstd, gzip').read(), payload)
+        bad_checksum = frame[:-1] + bytes([frame[-1] ^ 1])
+        for data in (bad_checksum, payload, b'x', frame + b'j',
+                     frame + bytes(8), compress(payload, window_log=24)):
             r = response(data)
             # the error does not go away on reading again
             for i in range(2):

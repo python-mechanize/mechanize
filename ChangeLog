@@ -5,6 +5,8 @@ Unreleased
 	* Responses with the deflate content coding are now decompressed, as in
 	browsers. Code that decompressed them itself must stop doing so.
 	set_request_gzip(True) now asks for deflate as well as gzip
+	* On Python 3.14 and newer, responses with the zstd content coding are now
+	decompressed, and set_request_gzip(True) also asks for zstd
 	* As in browsers, sharp s, final sigma and zero width (non-)joiners are
 	kept in host names, so that http://faß.de/ is no longer read as
 	http://fass.de/

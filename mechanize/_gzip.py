@@ -8,6 +8,11 @@ from io import DEFAULT_BUFFER_SIZE
 from ._response import normalize_read_size
 from ._urllib2_fork import BaseHandler
 
+try:
+    from compression import zstd
+except ImportError:  # Python < 3.14, or built without libzstd
+    zstd = None
+
 
 CRC_MASK = 0xffffffff
 
@@ -249,18 +254,61 @@ def create_gzip_decompressor(zipped_file):
     return UnzipWrapper(zipped_file)
 
 
+class ZstdWrapper(DecompressingReader):
+    """Decompress data with the zstd content coding, as browsers do.
+
+    All frames are decoded. As in browsers, a truncated stream is not an error,
+    but other data after a frame is, as is a window larger than 8MB, the limit
+    for HTTP (RFC 9659).
+    """
+
+    def __init__(self, fp):
+        DecompressingReader.__init__(self, fp)
+        self.__decoder = None
+        self.__error = None
+
+    def _decompress_chunk(self):
+        # data has been lost, so this must not look like a truncated stream
+        if self.__error is not None:
+            raise ValueError(self.__error)
+        chunk = b''
+        if self.__decoder is not None and self.__decoder.eof:
+            # the start of the next frame
+            chunk = self.__decoder.unused_data
+            self.__decoder = None
+        chunk = chunk or self._fp.read(1024)
+        if not chunk:
+            self._is_fully_read = True
+            return b''
+        if self.__decoder is None:
+            self.__decoder = zstd.ZstdDecompressor(
+                options={zstd.DecompressionParameter.window_log_max: 23})
+        try:
+            return self.__decoder.decompress(chunk)
+        except zstd.ZstdError as err:
+            self.__error = 'zstd stream is corrupted: %s' % err
+            raise ValueError(self.__error)
+
+
 DECOMPRESSORS = {
     'gzip': create_gzip_decompressor,
     'x-gzip': create_gzip_decompressor,
     'deflate': InflateWrapper,
 }
+# the codings that servers are asked to use
+REQUESTED_CODINGS = ('gzip', 'deflate')
+if zstd is not None:
+    DECOMPRESSORS['zstd'] = ZstdWrapper
+    REQUESTED_CODINGS += ('zstd',)
 # Codings that cannot be undone here. Any other coding, such as identity or a
 # misspelling, is ignored when looking for ones that can be, as in Firefox.
 OTHER_CODINGS = frozenset(('br', 'compress', 'x-compress', 'zstd'))
 
 
 class HTTPGzipProcessor(BaseHandler):
-    """Decompress responses with the gzip or deflate content codings.
+    """Decompress responses with the gzip, deflate or zstd content codings.
+
+    zstd needs Python 3.14 or newer.
 
     If request_gzip is true, ask servers to use them.
     """
@@ -278,7 +326,7 @@ class HTTPGzipProcessor(BaseHandler):
                 x.strip().lower()
                 for x in request.get_header('Accept-Encoding', '').split(',')
             ]
-            missing = [x for x in ('gzip', 'deflate') if x not in existing]
+            missing = [x for x in REQUESTED_CODINGS if x not in existing]
             if missing:
                 existing.extend(missing)
                 request.add_header("Accept-Encoding",

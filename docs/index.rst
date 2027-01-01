@@ -94,8 +94,8 @@ You may control the browser's policy by using the methods of
     # default: no need to do this unless you have some reason to use a
     # particular cookiejar)
     br.set_cookiejar(cj)
-    # Tell the browser to send the Accept-Encoding: gzip, deflate header to the server
-    # to indicate it supports those Content-Encodings
+    # Ask the server to compress responses, by sending the header
+    # Accept-Encoding: gzip, deflate (and zstd, on Python 3.14 and newer)
     br.set_request_gzip(True)
     # Do not verify SSL certificates
     import ssl
