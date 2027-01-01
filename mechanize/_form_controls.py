@@ -814,6 +814,16 @@ def _format_number(number):
     return "%s%se%+d" % ("-" if number < 0 else "", digits, exact.adjusted())
 
 
+def _range_context():
+    # every setting that affects results is given, as the defaults come from
+    # decimal.DefaultContext, which programs can change
+    return decimal.Context(
+        prec=28, rounding=decimal.ROUND_HALF_EVEN, Emin=-999999, Emax=999999,
+        clamp=0, flags=[], traps=[
+            decimal.InvalidOperation, decimal.DivisionByZero,
+            decimal.Overflow])
+
+
 def _range_value(attrs):
     """Return the value of an <input type="range"> with the attributes attrs,
     as defined by the HTML standard."""
@@ -867,7 +877,7 @@ class RangeControl(TextControl):
     def __init__(self, type, name, attrs, index=None):
         TextControl.__init__(self, type, name, attrs, index)
         # as in browsers, there is always a number between min and max
-        with decimal.localcontext(decimal.Context()):
+        with decimal.localcontext(_range_context()):
             self.__dict__["_value"] = _range_value(attrs)
 
 

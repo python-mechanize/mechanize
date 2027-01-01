@@ -3957,6 +3957,17 @@ class MoreFormTests(unittest.TestCase):  # {{{
                 self.assertEqual(context.traps[decimal.Inexact], trap)
                 self.assertFalse(any(context.flags.values()))
 
+    def test_range_value_ignores_decimal_default_context(self):
+        html = b'<form><input type="range" name="a" min="12" max="19" step=".5">'
+        default = decimal.DefaultContext
+        prec, trap = default.prec, default.traps[decimal.Inexact]
+        default.prec, default.traps[decimal.Inexact] = 2, True
+        try:
+            form, = parse_file(BytesIO(html), "http://example.com/")
+        finally:
+            default.prec, default.traps[decimal.Inexact] = prec, trap
+        self.assertEqual(form["a"], "15.5")
+
     def test_file_names_are_sent_without_multipart(self):
         for method in ("GET", "POST"):
             html = ('<form method="%s"><input type="file" name="f">'
