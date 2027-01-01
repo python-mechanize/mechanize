@@ -194,10 +194,11 @@ def normalize_url(url):
     if not isinstance(netloc, bytes) and netloc:
         def safe_encode(label):
             try:
-                return label.encode('idna').decode('ascii')
+                return _rfc3986.idna_label(label)
             except ValueError:
                 return label.encode('ascii', 'replace').decode('ascii')
-        netloc = u'.'.join(map(safe_encode, netloc.split(u'.')))
+        host, port = re.match(r'(.*?)((?::[0-9]*)?)\Z', netloc, re.S).groups()
+        netloc = u'.'.join(map(safe_encode, host.split(u'.'))) + port
     if userinfo is not None:
         netloc = fix_invalid_bytes_in_url_component(
             userinfo, USERINFO_CHARS) + '@' + netloc

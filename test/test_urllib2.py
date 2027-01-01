@@ -1613,6 +1613,29 @@ class HandlerTests(mechanize._testcase.TestCase):
             clean_url(u"http://a.example\uff0f.b.example/"),
             "http://a.example%EF%BC%8F.b.example/")
 
+    def test_host_names_are_encoded_as_browsers_do(self):
+        from mechanize._rfc3986 import clean_url
+        from mechanize._urllib2_fork import normalize_url
+        # the ASCII forms are those that Chromium and Firefox give
+        for host, expected in (
+            (u"fa\xdf.de", "xn--fa-hia.de"),
+            (u"FA\u1e9e.de", "xn--fa-hia.de"),
+            (u"stra\xdfe\u3002de", "xn--strae-oqa.de"),
+            (u"\u03b2\u03cc\u03bb\u03bf\u03c2.com", "xn--nxasmm1c.com"),
+            (u"\u0915\u094d\u200d\u0937.com", "xn--11b2ezcw70k.com"),
+            (u"\u0646\u0627\u0645\u0647\u200c\u0627\u06cc.com",
+             "xn--mgba3gch31f060k.com"),
+        ):
+            url = u"http://%s/" % host
+            self.assertEqual(clean_url(url), "http://%s/" % expected)
+            if u"\u3002" not in host:
+                self.assertEqual(normalize_url(url), "http://%s/" % expected)
+        # browsers reject a joiner here
+        self.assertEqual(clean_url(u"http://a\u200cb.com/"),
+                         "http://a%E2%80%8Cb.com/")
+        self.assertEqual(normalize_url(u"http://b\xfccher:81/"),
+                         "http://xn--bcher-kva:81/")
+
     def test_clean_header_url_with_text_not_read_from_a_response(self):
         from mechanize._rfc3986 import clean_header_url
         self.assertEqual(clean_header_url(u"/\u6f22"), "/%E6%BC%A2")

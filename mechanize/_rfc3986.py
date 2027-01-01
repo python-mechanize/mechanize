@@ -14,6 +14,8 @@ included with the distribution).
 
 from __future__ import absolute_import
 import re
+import unicodedata
+from encodings.idna import nameprep
 
 from .polyglot import quote
 # def chr_range(a, b):
@@ -41,6 +43,13 @@ SPECIAL_SCHEMES = frozenset(("http", "https", "ws", "wss", "ftp", "file"))
 HOST_RE = re.compile(
     r"^(\s*(?:[a-zA-Z][a-zA-Z0-9+.\-]*:)?//(?:[^/?#]*@)?)([^/?#@:]*)")
 IDNA_HOST_RE = re.compile(r"[A-Za-z0-9\-._]+\Z")
+# The characters that separate the labels of a host name
+LABEL_DOTS_RE = re.compile(u"[.\u3002\uff0e\uff61]")
+# Characters that Python's IDNA codec, which implements the 2003 standard,
+# replaces or removes, but browsers keep: sharp s (and its capital, which they
+# read as the small one), final sigma and the zero width (non-)joiner
+KEPT_BY_BROWSERS_RE = re.compile(u"([\xdf\u1e9e\u03c2\u200c\u200d])")
+ARABIC_RE = re.compile(u"[\u0620-\u06ff\u0750-\u077f\u08a0-\u08ff]")
 # The slashes after the two that introduce a host name
 EXTRA_SLASHES_RE = re.compile(r"^(\s*(?:[a-zA-Z][a-zA-Z0-9+.\-]*:)?//)/+")
 
@@ -101,9 +110,44 @@ def clean_url(url, encoding='utf-8', base_url=None):
     return ans
 
 
+def _check_joiners(label):
+    """Raise UnicodeError if a joiner is where browsers do not allow one."""
+    for i, char in enumerate(label):
+        if char not in u"\u200c\u200d":
+            continue
+        # after a virama
+        if i and unicodedata.combining(label[i - 1]) == 9:
+            continue
+        # A non-joiner between Arabic letters, as in Persian. This is looser
+        # than browsers, which look at how the two letters join.
+        if (char == u"\u200c" and 0 < i < len(label) - 1 and
+                ARABIC_RE.match(label[i - 1]) and
+                ARABIC_RE.match(label[i + 1])):
+            continue
+        raise UnicodeError("joiner not allowed here")
+
+
+def idna_label(label):
+    """The ASCII form of one label of a host name, as browsers encode it.
+
+    Raises UnicodeError if there is none.
+    """
+    if not KEPT_BY_BROWSERS_RE.search(label):
+        return label.encode("idna").decode("ascii")
+    parts = KEPT_BY_BROWSERS_RE.split(label)
+    parts[::2] = map(nameprep, parts[::2])
+    label = unicodedata.normalize(
+        "NFC", u"".join(parts).replace(u"\u1e9e", u"\xdf"))
+    _check_joiners(label)
+    ascii_label = "xn--" + label.encode("punycode").decode("ascii")
+    if len(ascii_label) > 63:
+        raise UnicodeError("label too long")
+    return ascii_label
+
+
 def _idna_host(name):
     try:
-        ascii_name = name.encode("idna").decode("ascii")
+        ascii_name = ".".join(map(idna_label, LABEL_DOTS_RE.split(name)))
     except UnicodeError:
         return None
     # IDNA turns some characters into ones such as "/", which would change
