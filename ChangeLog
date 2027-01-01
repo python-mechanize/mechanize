@@ -2,6 +2,8 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* As in browsers, a cookie that is set and then deleted by the same
+	response is no longer kept
 	* A non-ASCII user name or password, or a user name with a dot in it, in
 	an ftp URL is no longer mangled
 	* As in browsers, http and https URLs can now contain a username and

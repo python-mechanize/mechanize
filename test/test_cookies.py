@@ -464,6 +464,38 @@ class CookieTests(unittest.TestCase):
 
         # XXX RFC 2965 expiry rules (some apply to V0 too)
 
+    def test_cookie_deleted_by_response_that_sets_it(self):
+        from mechanize import CookieJar, LWPCookieJar, MozillaCookieJar
+        from mechanize._util import time2netscape
+
+        url = "http://www.acme.com/d/"
+        past = time2netscape(time.time() - 1)
+        for jar_class in CookieJar, LWPCookieJar, MozillaCookieJar:
+            for headers, expected in [
+                    (['a=1', 'a=; max-age=0'], ""),
+                    (['a=1', 'a=x; expires=%s' % past], ""),
+                    (['a=1; path=/', 'a=; path=/; max-age=0'], ""),
+                    (['a=1; domain=acme.com',
+                      'a=; domain=.acme.com; max-age=0'], ""),
+                    (['a=1', 'a=2', 'b=3', 'a=; max-age=-1'], "b=3"),
+                    # the order counts
+                    (['a=; max-age=0', 'a=1'], "a=1"),
+                    (['a=1', 'a=; max-age=0', 'a=2'], "a=2"),
+                    # these delete other cookies
+                    (['a=1', 'A=; max-age=0'], "a=1"),
+                    (['a=1', 'a=; path=/; max-age=0'], "a=1"),
+                    (['a=1', 'a=; domain=acme.com; max-age=0'], "a=1"),
+            ]:
+                with self.subTest(jar=jar_class.__name__, headers=headers):
+                    jar = jar_class()
+                    interact_netscape(jar, url, *headers)
+                    self.assertEqual(interact_netscape(jar, url), expected)
+                    # also when the jar has the cookie from before
+                    jar = jar_class()
+                    interact_netscape(jar, url, headers[0].replace("1", "0"))
+                    interact_netscape(jar, url, *headers)
+                    self.assertEqual(interact_netscape(jar, url), expected)
+
     def test_default_path(self):
         from mechanize import CookieJar, DefaultCookiePolicy
 
