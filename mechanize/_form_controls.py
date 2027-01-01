@@ -867,7 +867,8 @@ class RangeControl(TextControl):
     def __init__(self, type, name, attrs, index=None):
         TextControl.__init__(self, type, name, attrs, index)
         # as in browsers, there is always a number between min and max
-        self.__dict__["_value"] = _range_value(attrs)
+        with decimal.localcontext(decimal.Context()):
+            self.__dict__["_value"] = _range_value(attrs)
 
 
 # ---------------------------------------------------

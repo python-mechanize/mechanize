@@ -6,6 +6,7 @@
 # Copyright 2005 Zope Corporation
 # Copyright 1998-2000 Gisle Aas.
 
+import decimal
 import os
 import unittest
 import warnings
@@ -3936,6 +3937,25 @@ class MoreFormTests(unittest.TestCase):  # {{{
                 ('min="1e21" max="3e21" step="any"', "2e+21"),
         ]:
             self.assertEqual(value("RANGE", attrs), expected, attrs)
+
+    def test_range_value_ignores_caller_decimal_context(self):
+        cases = [
+            ('min="0" max="10" step="3"', True, "6"),
+            ('min="12" max="19" step="0.5"', False, "15.5"),
+        ]
+        for attrs, trap, expected in cases:
+            html = '<form><input type="range" name="a" %s></form>' % attrs
+            with self.subTest(attrs=attrs), decimal.localcontext() as context:
+                context.prec = 2
+                context.traps[decimal.Inexact] = trap
+                context.clear_flags()
+                form, = parse_file(BytesIO(html.encode("ascii")),
+                                   "http://example.com/")
+                self.assertEqual(form["a"], expected)
+                self.assertEqual(form.click_pairs(), [("a", expected)])
+                self.assertEqual(context.prec, 2)
+                self.assertEqual(context.traps[decimal.Inexact], trap)
+                self.assertFalse(any(context.flags.values()))
 
     def test_file_names_are_sent_without_multipart(self):
         for method in ("GET", "POST"):
