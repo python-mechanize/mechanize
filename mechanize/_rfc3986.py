@@ -45,6 +45,11 @@ IDNA_HOST_RE = re.compile(r"[A-Za-z0-9\-._]+\Z")
 EXTRA_SLASHES_RE = re.compile(r"^(\s*(?:[a-zA-Z][a-zA-Z0-9+.\-]*:)?//)/+")
 
 
+def url_scheme(url, base_url=None):
+    scheme = SCHEME_RE.match(url) or SCHEME_RE.match(base_url or "")
+    return "http" if scheme is None else scheme.group(1).lower()
+
+
 def normalize_separators(url, base_url=None):
     """Read spaces, line breaks and slashes in a URL the way browsers do.
 
@@ -57,8 +62,7 @@ def normalize_separators(url, base_url=None):
     https://url.spec.whatwg.org/#concept-basic-url-parser
     """
     url = TAB_OR_NEWLINE_RE.sub("", url.strip(C0_CONTROLS_AND_SPACE))
-    scheme = SCHEME_RE.match(url) or SCHEME_RE.match(base_url or "")
-    scheme = "http" if scheme is None else scheme.group(1).lower()
+    scheme = url_scheme(url, base_url)
     if scheme in SPECIAL_SCHEMES:
         end = re.search(r"[?#]|$", url).start()
         url = url[:end].replace("\\", "/") + url[end:]
@@ -68,6 +72,10 @@ def normalize_separators(url, base_url=None):
 
 
 def clean_url(url, encoding='utf-8', base_url=None):
+    """Normalize a URL and percent-encode illegal characters.
+
+    A non-ASCII host name is IDNA encoded in URLs such as http: and ftp:.
+    """
     # percent-encode illegal URI characters
     # Trying to come up with test cases for this gave me a headache, revisit
     # when do switch to unicode.
@@ -79,12 +87,28 @@ def clean_url(url, encoding='utf-8', base_url=None):
     if not is_unicode:
         url = url.decode(encoding, "replace")
     url = normalize_separators(url.strip(), base_url)
+    match = HOST_RE.match(url)
+    if (match and url_scheme(url, base_url) in SPECIAL_SCHEMES and
+            NON_ASCII_RE.search(match.group(2))):
+        host = _idna_host(match.group(2))
+        if host is not None:
+            url = match.group(1) + host + url[match.end():]
     # for second param to urllib.quote(), we want URI_CHARS, minus the
     # 'always_safe' characters that urllib.quote() never percent-encodes
     ans = quote(url.encode(encoding), "!*'();:@&=+$,/?%#[]~")
     if is_unicode and isinstance(ans, bytes):
         ans = ans.decode(encoding)
     return ans
+
+
+def _idna_host(name):
+    try:
+        ascii_name = name.encode("idna").decode("ascii")
+    except UnicodeError:
+        return None
+    # IDNA turns some characters into ones such as "/", which would change
+    # which host the URL is for
+    return ascii_name if IDNA_HOST_RE.match(ascii_name) else None
 
 
 def idna_host(host):
@@ -97,13 +121,8 @@ def idna_host(host):
         name = host.encode("iso-8859-1").decode("utf-8")
     except UnicodeDecodeError:
         name = host
-    try:
-        ascii_name = name.encode("idna").decode("ascii")
-    except UnicodeError:
-        return host
-    # IDNA turns some characters into ones such as "/", which would change
-    # which host the URL is for
-    return ascii_name if IDNA_HOST_RE.match(ascii_name) else host
+    ascii_name = _idna_host(name)
+    return host if ascii_name is None else ascii_name
 
 
 def percent_encode_non_ascii(text):

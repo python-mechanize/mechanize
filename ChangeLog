@@ -2,6 +2,10 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* Links and <base> tags with a non-ASCII host name now work. The host name
+	is IDNA encoded, as it is in other URLs. Previously following such a link
+	could raise UnicodeEncodeError. Proxy bypass rules now get the encoded
+	name for links too, as they do for forms and open()
 	* A non-ASCII user name or password, or a user name with a dot in it, in
 	an ftp URL is no longer mangled
 	* As in browsers, http and https URLs can now contain a username and

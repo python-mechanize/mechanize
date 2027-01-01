@@ -1595,6 +1595,24 @@ class HandlerTests(mechanize._testcase.TestCase):
             clean(u"http://a.example\uff0f.b.example/"),
             "http://a.example%EF%BC%8F.b.example/")
 
+    def test_clean_url_with_non_ascii_host(self):
+        from mechanize._rfc3986 import clean_url
+        self.assertEqual(
+            clean_url(u"http://b\xfccher.example/\xfc?\xfc"),
+            "http://xn--bcher-kva.example/%C3%BC?%C3%BC")
+        self.assertEqual(
+            clean_url(u"//u:\xe9@\u4f8b\u3048.jp:81/"),
+            "//u:%C3%A9@xn--r8jz45g.jp:81/")
+        self.assertEqual(
+            clean_url(u"/b\xfccher.example/"),
+            "/b%C3%BCcher.example/")
+        self.assertEqual(
+            clean_url(u"custom://b\xfccher.example/"),
+            "custom://b%C3%BCcher.example/")
+        self.assertEqual(
+            clean_url(u"http://a.example\uff0f.b.example/"),
+            "http://a.example%EF%BC%8F.b.example/")
+
     def test_clean_header_url_with_text_not_read_from_a_response(self):
         from mechanize._rfc3986 import clean_header_url
         self.assertEqual(clean_header_url(u"/\u6f22"), "/%E6%BC%A2")
