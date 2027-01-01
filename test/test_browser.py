@@ -1406,6 +1406,23 @@ class BrowserTests(TestCase):
             r = b.open(url)
             self.assertEqual([link.absolute_url for link in b.links()], urls)
 
+    def test_link_and_base_with_non_ascii_host(self):
+        url = "http://example.com/"
+        for html in (
+                u'<a href="http://\u4f8b\u3048.jp/x">go</a>',
+                u'<base href="http://\u4f8b\u3048.jp/"><a href="x">go</a>',
+        ):
+            b = TestBrowser()
+            self.addCleanup(b.close)
+            r = mechanize.make_response(
+                html.encode("utf-8"),
+                [("Content-Type", "text/html; charset=utf-8")], url, 200, "OK")
+            b.add_handler(make_mock_handler()([("http_open", r)]))
+            b.open(url)
+            req = b.click_link(text="go")
+            self.assertEqual(req.get_full_url(), "http://xn--r8jz45g.jp/x")
+            self.assertEqual(req.get_host(), "xn--r8jz45g.jp")
+
     def test_set_cookie(self):
         class CookieTestBrowser(TestBrowser):
             default_features = list(

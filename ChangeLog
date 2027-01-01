@@ -8,6 +8,10 @@ Unreleased
 	* As in browsers, a cookie that is set and then deleted by the same
 	response is no longer kept. This also lets Browser.set_cookie() delete a
 	cookie that an earlier call added
+	* Links and <base> tags with a non-ASCII host name now work. The host name
+	is IDNA encoded, as it is in other URLs. Previously following such a link
+	could raise UnicodeEncodeError. Proxy bypass rules now get the encoded
+	name for links too, as they do for forms and open()
 	* A non-ASCII user name or password, or a user name with a dot in it, in
 	an ftp URL is no longer mangled
 	* As in browsers, http and https URLs can now contain a username and
