@@ -2,6 +2,12 @@ This isn't really in proper GNU ChangeLog format, it just happens to
 look that way.
 
 Unreleased
+	* Security: Do not send the username and password from a proxy URL to the
+	target of a redirect that does not use that proxy, for example, a redirect
+	from http to https when only an http proxy is set
+	* When a proxy rejects both the password in the proxy URL and the one from
+	add_proxy_password(), fail with the 407 error instead of retrying until
+	RecursionError is raised
 	* Responses with the deflate content coding are now decompressed, as in
 	browsers. Code that decompressed them itself must stop doing so.
 	set_request_gzip(True) now asks for deflate as well as gzip

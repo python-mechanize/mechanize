@@ -901,7 +901,17 @@ class ProxyHandler(BaseHandler):
             creds = base64.b64encode(user_pass).strip()
             if isinstance(creds, bytes):
                 creds = creds.decode('ascii')
-            req.add_header('Proxy-authorization', 'Basic ' + creds)
+            auth = 'Basic ' + creds
+            # Use an unredirected header so that the credentials are not sent
+            # to the target of a redirect that does not use this proxy
+            current = req.unredirected_hdrs.get('Proxy-Authorization')
+            # Keep the header if an auth handler is retrying the request with
+            # other credentials, after the proxy rejected these
+            if current is None or current == getattr(
+                    req, '_proxy_url_auth', None):
+                req.add_header('Proxy-Authorization', None)
+                req.add_unredirected_header('Proxy-Authorization', auth)
+                req._proxy_url_auth = auth
         hostport = unquote(hostport)
         req.set_proxy(hostport, proxy_type)
         if orig_type == proxy_type or orig_type == 'https':

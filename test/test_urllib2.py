@@ -2035,6 +2035,84 @@ class HandlerTests(mechanize._testcase.TestCase):
             "http://acme.example.com:3128/protected",
             "proxy.example.com:3128", )
 
+    def _proxy_opener(self, respond, proxies, proxy_bypass=None):
+        # respond(req) returns the status code and headers
+        sent = []
+
+        class Handler(mechanize.BaseHandler):
+
+            def http_open(self, req):
+                sent.append((req.get_host(), dict(req.header_items()).get(
+                    "Proxy-Authorization")))
+                code, headers = respond(req)
+                return MockResponse(
+                    code, "msg", http_message(headers), b"",
+                    req.get_full_url())
+            https_open = http_open
+
+        o = OpenerDirector()
+        for h in (mechanize.ProxyHandler(
+                      proxies, proxy_bypass or (lambda host: False)),
+                  HTTPRedirectHandler(), HTTPErrorProcessor(),
+                  mechanize.HTTPDefaultErrorHandler(), Handler()):
+            o.add_handler(h)
+        return o, sent
+
+    def test_proxy_url_credentials_not_sent_to_redirect_target(self):
+        auth = "Basic am9lOnB3"  # joe:pw
+        proxy = "proxy.example.com:3128"
+        for target, proxies, expected in (
+                # no proxy for https
+                ("https://other.example.com/", {},
+                 ("other.example.com", None)),
+                # proxy bypassed for this host
+                ("http://direct.example.com/", {},
+                 ("direct.example.com", None)),
+                # another proxy, without credentials
+                ("https://other.example.com/",
+                 {"https": "http://proxy2.example.com:3128"},
+                 ("proxy2.example.com:3128", None)),
+                # the same proxy still gets them
+                ("http://other.example.com/", {}, (proxy, auth))):
+
+            def respond(req):
+                if req.get_full_url() == target:
+                    return 200, {}
+                return 302, {"location": target}
+
+            o, sent = self._proxy_opener(
+                respond, dict(proxies, http="http://joe:pw@" + proxy),
+                lambda host: host == "direct.example.com")
+            o.open("http://acme.example.com/")
+            self.assertEqual(sent, [(proxy, auth), expected])
+
+    def test_proxy_password_used_when_proxy_url_credentials_rejected(self):
+        proxy = "proxy.example.com:3128"
+        bad, good = "Basic am9lOmJhZA==", "Basic am9lOnB3"
+
+        def respond(req):
+            if dict(req.header_items())["Proxy-Authorization"] == good:
+                return 200, {}
+            return 407, {"Proxy-Authenticate": 'Basic realm="r"'}
+
+        o, sent = self._proxy_opener(
+            respond, {"http": "http://joe:bad@" + proxy})
+        password_manager = MockPasswordManager()
+        password_manager.add_password("r", proxy, "joe", "pw")
+        o.add_handler(mechanize.ProxyBasicAuthHandler(password_manager))
+        o.open("http://acme.example.com/")
+        self.assertEqual(sent, [(proxy, bad), (proxy, good)])
+
+    def test_proxy_url_credentials_replaced_when_request_is_reused(self):
+        req = Request("http://acme.example.com/")
+        for password, auth in (("bad", "Basic am9lOmJhZA=="),
+                               ("pw", "Basic am9lOnB3")):
+            o, sent = self._proxy_opener(
+                lambda req: (200, {}),
+                {"http": "http://joe:%s@proxy.example.com:3128" % password})
+            o.open(req)
+            self.assertEqual(sent, [("proxy.example.com:3128", auth)])
+
     def test_proxy_https_proxy_authorization(self):
         o = OpenerDirector()
         ph = mechanize.ProxyHandler(dict(https='proxy.example.com:3128'))
