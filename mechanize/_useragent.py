@@ -34,7 +34,10 @@ class UserAgentBase(_opener.OpenerDirector):
     Public attributes:
 
     addheaders: list of (name, value) pairs specifying headers to send with
-     every request, unless they are overridden in the Request instance.
+     every request, unless they are overridden in the Request instance. This
+     includes requests to other sites and redirected requests, so do not put
+     credentials such as Authorization or Cookie headers here. Use
+     .add_password(), a cookie jar or headers on a single Request instead.
 
      >>> ua = UserAgentBase()
      >>> ua.addheaders = [

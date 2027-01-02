@@ -81,7 +81,8 @@ Enable :ref:`logging`.
 Sometimes, a server wants particular HTTP headers set to the values it expects.
 For example, the `User-Agent` header may need to be set
 (:meth:`mechanize.Browser.set_header()`) to a value like that of a popular
-browser.
+browser.  Headers set this way are sent with every request, to every site,
+including after a redirect, so do not use them for credentials.
 
 Check that the browser is able to do manually what you're trying to achieve
 programmatically.  Make sure that what you do manually is *exactly* the same as

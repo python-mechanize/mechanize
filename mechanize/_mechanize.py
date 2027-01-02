@@ -557,6 +557,13 @@ class Browser(UserAgentBase):
         Convenience method to set a header value in `self.addheaders`
         so that the header is sent out with all requests automatically.
 
+        This includes requests to other sites, and requests that follow a
+        redirect to another site. So do not use it for credentials, such as
+        `Authorization` or `Cookie` headers. Instead use :meth:`add_password()`,
+        :meth:`set_cookie()` or set the header on a single
+        :class:`mechanize.Request`, from which `Authorization` and `Cookie` are
+        removed when a redirect leads to another site.
+
         :param header: The header name, e.g. User-Agent
         :param value: The header value. If set to None the header is removed.
         '''
